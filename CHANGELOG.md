@@ -1,12 +1,15 @@
-## V7.2.1881 — Focus Sprint / Endurance : delta chrono pendant 5 secondes
+## V7.2.1882 — HISTORIQUE TEMPS STANDS APEX
+- Migration additive de la table velocity_recorder_pits (SQLite/Postgres).
+- Sauvegarde des champs officiels D[row].P d’Apex Timing sur les passages IN et OUT lors du backfill de Session Course.
+- Synchronisation de ces champs sur les événements déjà présents sans écraser leurs timestamps live; export 04_PITS_RELAIS.csv enrichi.
+- Aucune estimation à partir des tours longs et aucune requête supplémentaire sur le chemin critique WebSocket.
+- Version, cache PWA et manifest d’exécution alignés sur 7.2.1882.
 
-- Après un nouveau tour piste valide, la case dernier chrono affiche pendant 5 secondes l’écart du dernier temps au classement live existant.
-- P1 : avance sur P2 en vert ; P2 et suivants : retard sur P1 en orange.
-- Après 5 secondes, le dernier chrono réapparaît automatiquement.
-- Nouveau tour : remplace immédiatement le delta et réinitialise les 5 secondes.
-- Les passages aux stands et tours de sortie déjà filtrés par le classement live ne déclenchent pas de delta.
-- Aucun changement du live Apex Timing ni calcul côté serveur ; le système conserve la même source de classement.
-- Version actualisée (UI, titre, cache PWA, manifest).
+## V7.2.1881 — Delta de tour temporaire dans Focus Sprint et Endurance
+- Comparaison avec les derniers chronos valides du classement des tours (même référence que la position P1/P2).
+- Après chaque nouveau tour valide du pilote suivi, afficher 10 s le delta avec P2 si P1 (vert, négatif), sinon avec P1 (orange, positif), puis revenir au temps normal.
+- Nouvel événement avant expiration : nouveau delta et nouveau délai. Aucune référence valide : conserver le chrono.
+- Aucun changement du flux Apex, du moteur KV, du classement LIVE ou de Focus Qualification.
 
 ## V7.2.1880 — Cible Focus automatique
 - Reconnaissance des onze variantes Red Kronos / Brice N’Guessan sur le classement LIVE.

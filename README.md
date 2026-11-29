@@ -1,4 +1,6 @@
-V7.2.1881 — Focus Sprint / Endurance : affichage temporaire du delta du dernier chrono (5 s, vert P1 vs P2 / orange P2+ vs P1), sans changement du classement live Apex.
+V7.2.1882 — Durées officielles des arrêts Apex Timing persistées côté serveur lors des Sessions Course, puis exportées dans 04_PITS_RELAIS.csv (pit_time_ms, pit_in_ms, pit_out_ms, track_time_ms, relay_laps, driver_id, driver_total_ms). Les anciens IN/OUT et le live restent inchangés. Un temps absent reste vide, il n’est pas estimé.
+
+V7.2.1881 — Focus Sprint et Endurance : a chaque nouveau tour valide du pilote suivi, delta de 10 secondes par rapport au P1 (ou P2 si premier), puis retour automatique au chrono. Aucun changement du classement LIVE ni du moteur serveur.
 
 V7.2.1880 — Focus Qualification/Sprint/Endurance : auto-sélection de Red Kronos et Brice N’Guessan (onze variantes) lors de l’arrivée des données LIVE, y compris si Focus est ouvert avant le départ. Sélection manuelle prioritaire, aucun changement des moteurs Apex, PIT, KV ou Recorder.
 

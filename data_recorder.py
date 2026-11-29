@@ -375,7 +375,9 @@ class RecorderStore:
             """CREATE TABLE IF NOT EXISTS velocity_recorder_pits (
                 recording_id TEXT NOT NULL, row_id BIGINT NOT NULL, received_at_ms BIGINT NOT NULL,
                 lap_number BIGINT, team TEXT, pilot TEXT, kart TEXT, event TEXT NOT NULL,
-                stop_number BIGINT, relay_index BIGINT
+                stop_number BIGINT, relay_index BIGINT,
+                pit_in_ms BIGINT, pit_out_ms BIGINT, pit_time_ms BIGINT,
+                track_time_ms BIGINT, relay_laps BIGINT, driver_id BIGINT, driver_total_ms BIGINT
             )""",
             """CREATE TABLE IF NOT EXISTS velocity_recorder_scores (
                 recording_id TEXT NOT NULL, received_at_ms BIGINT NOT NULL, row_id BIGINT NOT NULL,
@@ -464,6 +466,7 @@ class RecorderStore:
             self._execute(sql)
         self._ensure_recording_control_columns()
         self._ensure_lap_origin_column()
+        self._ensure_pit_timing_columns()
 
     def _ensure_lap_origin_column(self):
         """Track whether a lap really happened live or came from an Apex backfill.
@@ -481,6 +484,26 @@ class RecorderStore:
             columns = {str(row.get("name") or "") for row in rows}
         if "origin" not in columns:
             self._execute("ALTER TABLE velocity_recorder_laps ADD COLUMN origin TEXT NOT NULL DEFAULT 'legacy'")
+
+    def _ensure_pit_timing_columns(self):
+        """Migration additive SQLite/Postgres pour les chronos officiels Apex.
+
+        NULL signifie indisponible : ne jamais fabriquer un temps d'arrêt à partir
+        du tour long ou des heures d'ingestion du backfill.
+        """
+        if self.backend == "postgres":
+            rows = self._execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema=current_schema() AND table_name='velocity_recorder_pits'",
+                fetchall=True) or []
+            existing = {str(r.get("column_name") or "") for r in rows}
+        else:
+            rows = self._execute("PRAGMA table_info(velocity_recorder_pits)", fetchall=True) or []
+            existing = {str(r.get("name") or "") for r in rows}
+        for name in ("pit_in_ms", "pit_out_ms", "pit_time_ms", "track_time_ms",
+                     "relay_laps", "driver_id", "driver_total_ms"):
+            if name not in existing:
+                self._execute(f"ALTER TABLE velocity_recorder_pits ADD COLUMN {name} BIGINT")
 
     def _ensure_recording_control_columns(self):
         """Migration idempotente V7.2.1764 pour les bases déjà existantes.
@@ -1034,18 +1057,46 @@ class RecorderStore:
             self.append_sector(rid, payload)
             return True
 
+    _PIT_OFFICIAL_FIELDS = (
+        "pit_in_ms", "pit_out_ms", "pit_time_ms", "track_time_ms",
+        "relay_laps", "driver_id", "driver_total_ms",
+    )
+
     def append_pit(self, rid: str, item: dict[str, Any]):
+        fields = ("recording_id", "row_id", "received_at_ms", "lap_number", "team",
+                  "pilot", "kart", "event", "stop_number", "relay_index") + self._PIT_OFFICIAL_FIELDS
+        values = (rid, item["row_id"], item["received_at_ms"], item.get("lap_number"),
+                  item.get("team"), item.get("pilot"), item.get("kart"), item["event"],
+                  item.get("stop_number"), item.get("relay_index")) + tuple(
+                      item.get(field) for field in self._PIT_OFFICIAL_FIELDS)
         self._execute(
-            "INSERT INTO velocity_recorder_pits(recording_id,row_id,received_at_ms,lap_number,team,pilot,kart,event,stop_number,relay_index) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (rid, item["row_id"], item["received_at_ms"], item.get("lap_number"), item.get("team"), item.get("pilot"), item.get("kart"), item["event"], item.get("stop_number"), item.get("relay_index")))
+            f"INSERT INTO velocity_recorder_pits({','.join(fields)}) "
+            f"VALUES ({','.join('?' for _ in fields)})", values)
 
     def append_pit_once(self, rid: str, item: dict[str, Any]) -> bool:
+        """Insère l'événement une fois et enrichit le même événement via Apex.
+
+        Les PIT IN/OUT reçus en direct restent intacts. Un historique Apex
+        postérieur apporte les durées officielles, sans toucher au timestamp live.
+        """
         with self._lock:
             existing = self._execute(
-                "SELECT 1 AS ok FROM velocity_recorder_pits WHERE recording_id=? AND row_id=? AND event=? AND stop_number=? AND lap_number=? LIMIT 1",
-                (rid, item["row_id"], item["event"], item.get("stop_number"), item.get("lap_number")), fetchone=True,
-            )
+                "SELECT 1 AS ok FROM velocity_recorder_pits "
+                "WHERE recording_id=? AND row_id=? AND event=? AND stop_number=? "
+                "AND lap_number=? LIMIT 1",
+                (rid, item["row_id"], item["event"], item.get("stop_number"),
+                 item.get("lap_number")), fetchone=True)
             if existing:
+                official = {key: item[key] for key in self._PIT_OFFICIAL_FIELDS
+                            if item.get(key) is not None and int(item[key]) > 0}
+                if official:
+                    assignments = ",".join(f"{key}=?" for key in official)
+                    self._execute(
+                        f"UPDATE velocity_recorder_pits SET {assignments} "
+                        "WHERE recording_id=? AND row_id=? AND event=? "
+                        "AND stop_number=? AND lap_number=?",
+                        tuple(official.values()) + (rid, item["row_id"], item["event"],
+                                                    item.get("stop_number"), item.get("lap_number")))
                 return False
             self.append_pit(rid, item)
             return True
@@ -1195,7 +1246,7 @@ class RecorderStore:
             counts["laps"] = self._write_csv_stream(zf, "01_TOURS.csv", self.iter_table_rows("velocity_recorder_laps", rid), ["heure_utc", "received_at_ms", "row_id", "lap_number", "team", "pilot", "kart", "position", "lap_time", "lap_seconds", "sector_1", "sector_1_seconds", "sector_2", "sector_2_seconds", "sector_3", "sector_3_seconds", "pit_stops", "relay_index"], collect_team)
             counts["sectors"] = self._write_csv_stream(zf, "02_SECTEURS.csv", self.iter_table_rows("velocity_recorder_sectors", rid), ["heure_utc", "received_at_ms", "row_id", "lap_number", "team", "kart", "sector", "value", "seconds", "kind"])
             counts["scores"] = self._write_csv_stream(zf, "03_VELOCITY_SCORES.csv", self.iter_table_rows("velocity_recorder_scores", rid), ["heure_utc", "received_at_ms", "row_id", "team", "pilot", "kart", "relay_index", "score", "confidence", "average", "best3", "consistency", "corrected_delta", "condition_mode", "criteria_json", "weights_json", "engine"])
-            counts["pits"] = self._write_csv_stream(zf, "04_PITS_RELAIS.csv", self.iter_table_rows("velocity_recorder_pits", rid), ["heure_utc", "received_at_ms", "row_id", "lap_number", "team", "pilot", "kart", "event", "stop_number", "relay_index"])
+            counts["pits"] = self._write_csv_stream(zf, "04_PITS_RELAIS.csv", self.iter_table_rows("velocity_recorder_pits", rid), ["heure_utc", "received_at_ms", "row_id", "lap_number", "team", "pilot", "kart", "event", "stop_number", "relay_index", "pit_in_ms", "pit_out_ms", "pit_time_ms", "track_time_ms", "relay_laps", "driver_id", "driver_total_ms"])
             counts["snapshots"] = self._write_jsonl_stream(zf, "05_CLASSEMENT_SNAPSHOTS.jsonl", self.iter_table_rows("velocity_recorder_snapshots", rid), lambda row: {**row, "heure_utc": _utc_iso(row.get("received_at_ms"))})
             self._write_csv_stream(zf, "06_EQUIPES_KARTS.csv", teams.values(), ["row_id", "equipe", "kart", "premier_tour", "dernier_tour", "tours_enregistres"])
             counts["events"] = self._write_csv_stream(zf, "07_EVENEMENTS_APEX.csv", self.iter_table_rows("velocity_recorder_events", rid), ["heure_utc", "received_at_ms", "event_type", "row_id", "payload_json"])
@@ -1804,6 +1855,12 @@ class DataRecorderWorker:
                     "team": team_name, "pilot": pilot, "kart": kart,
                     "stop_number": stop_no,
                 }
+                # Valeurs officielles Apex D[row].P : distinctes des heures de
+                # réception du Recorder. Stocker sur IN et OUT pour conserver
+                # l'information quel que soit le type d'événement exporté.
+                for field in self.store._PIT_OFFICIAL_FIELDS:
+                    value = int(pit.get(field) or 0)
+                    base[field] = value if value > 0 else None
                 item_in = dict(base, event="IN", relay_index=max(1, stop_no))
                 if self.store.append_pit_once(self.id, item_in):
                     self.counters["pits"] += 1; new["pits"] += 1
