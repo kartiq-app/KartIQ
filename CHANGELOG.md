@@ -1,3 +1,10 @@
+## V7.2.1884 — NOTES ACTUELLES ET MEILLEUR SCORE HISTORIQUE
+- Calcul KV de référence inchangé : note actuelle = score du rythme récent, meilleure note = maximum de scores observés pendant la collecte.
+- Maximum conservé côté serveur avec horodatage et référence utilisée ; notes d’affectation conservées dans le registre.
+- Spotter et Analyzer affichent les mêmes deux indicateurs et l’historique ; confirmation non obligatoire au démarrage.
+- Correction manuelle des transferts ambigus disponible ; jamais de transfert physique inventé.
+- Cache PWA et métadonnées mis à jour.
+
 ## V7.2.1883 — REGISTRE KV : CONFIRMATION DES TRANSFERTS
 - Bouton explicite de lancement/arrêt de collecte dans Analyzer Karts ; ouverture en lecture seule.
 - Endpoint de confirmation d’affectation avec isolation par course, contrôle de révision et prévention des conflits d’identité.

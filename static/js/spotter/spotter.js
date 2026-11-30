@@ -947,15 +947,13 @@ function velocityKartUnifiedRating(driver,rankings=null){
  const kv=String(identity.kv);
  const row=spotterState.kartRegistry?.[kv];
  if(!row||row.trace==='interrupted'||row.trace==='superseded')return {kv:null,value:null,provisional:false};
- const list=rankings||((typeof window.velocityKartScoreRankings==='function')?window.velocityKartScoreRankings():[]);
- const entry=list.find(item=>String(item.kv||'')===kv&&String(item.id||'').startsWith('KV:'));
- const official=entry&&!entry.localReference&&spotterValidScore(entry.potential)?Number(entry.potential):null;
- if(official!==null)return {kv,value:official,provisional:!identity.verified||Boolean(entry.recentProvisional)};
- const recent=entry&&spotterValidScore(entry.recentScore)?Number(entry.recentScore):null;
- if(recent!==null)return {kv,value:recent,provisional:true};
- // Même secours que Spotter, sans modifier le moteur de notation.
- const stored=spotterKartPotential(kv);
- return {kv,value:spotterValidScore(stored)?Number(stored):null,provisional:!identity.verified};
+ // The Analyzer ranking and the Karts panel read the SAME server recent pace.
+ const speed=row.speed||{};
+ const reference=Number(speed.reference);
+ const recent=Number(speed.recent);
+ const current=speed.recent!=null&&speed.source==='server-recorder'&&Number.isFinite(reference)&&reference>0&&Number.isFinite(recent)
+  ?Math.round(Math.max(0,Math.min(100,100-1000*(recent/reference-1)))*10)/10:null;
+ return {kv,value:current,provisional:current!==null&&Boolean(speed.provisional||row.autoProvisional)};
 }
 window.velocityKartUnifiedRating=velocityKartUnifiedRating;
 window.velocityKartRegistryLiveAssignment=function(kv){
@@ -2236,18 +2234,18 @@ function spotterKartTrackingPanel(){
   const history=Array.isArray(row.history)?row.history:[];
   const current=history.length?history[history.length-1]:null;
   const reference=Number(row.speed?.reference);
-  const speed=Number(row.speed?.potential);
   const recent=Number(row.speed?.recent);
   const note=(v)=>Number.isFinite(v)&&Number.isFinite(reference)&&reference>0?
-   String(Math.round(Math.max(0,Math.min(100,100-1000*(v/reference-1)))*10)/10):'—';
-  const potential=row.speed?.potential==null?'—':note(speed);
-  const relay=row.speed?.recent==null?'—':note(recent);
-  return `<tr><td>${spotterEscape(kv)}</td><td>${spotterEscape(spotterDisplayName(current?.teamLabel||current?.team||'—'))}</td><td>${spotterEscape(potential)}</td><td>${spotterEscape(relay)}</td><td>${row.autoProvisional?'Provisoire':'Confirmé'}</td><td><button type="button" class="spotter-secondary" onclick="spotterConfirmPhysicalKart('${spotterEscapeJs(kv)}')">CONFIRMER / TRANSFÉRER</button><details><summary>${history.length} relais</summary>${history.map((event,i)=>`<div>R${i+1} · ${spotterEscape(spotterDisplayName(event.teamLabel||event.team))} · ${event.score==null?'—':spotterEscape(event.score)}</div>`).join('')}</details></td></tr>`;
+   (Math.round(Math.max(0,Math.min(100,100-1000*(v/reference-1)))*10)/10).toFixed(1):'—';
+  const currentNote=row.speed?.recent==null?'—':note(recent);
+  const best=row.bestEver&&Number.isFinite(Number(row.bestEver.score))?Number(row.bestEver.score).toFixed(1):'—';
+  return `<tr><td>${spotterEscape(kv)}</td><td>${spotterEscape(spotterDisplayName(current?.teamLabel||current?.team||'—'))}</td><td>${spotterEscape(currentNote)}${currentNote!=='—'&&row.speed?.provisional?'*':''}</td><td>${spotterEscape(best)}${best!=='—'&&row.bestEver?.provisional?'*':''}</td><td><details><summary>${history.length} affectation(s)</summary>${history.map((event,i)=>`<div>${i+1}. ${spotterEscape(spotterDisplayName(event.teamLabel||event.team))} · ${event.score==null?'—':spotterEscape(Number(event.score).toFixed(1))}${event.scoreProvisional?'*':''}</div>`).join('')}<button type="button" class="spotter-secondary kv-transfer-action" onclick="spotterConfirmPhysicalKart('${spotterEscapeJs(kv)}')">CORRIGER TRANSFERT</button></details></td></tr>`;
  }).join('');
  return `<section class="spotter-card" style="margin-bottom:12px"><div class="spotter-card-body"><details id="spotterKvRegistryDetails"><summary style="cursor:pointer;font-weight:800">SUIVI KARTS · REGISTRE KV (${items.length})</summary>
- <p class="spotter-intro">Registre partagé avec Analyzer · Les notes sont calculées par le serveur.</p>
+ <p class="spotter-intro">KV attribués automatiquement · notes calculées et enregistrées côté serveur.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="spotter-secondary" onclick="spotterStartKvCollection()">DÉMARRER LE SUIVI</button><button type="button" class="spotter-secondary" onclick="spotterStopKvCollection()">TERMINER LE SUIVI</button></div>
- <div style="overflow-x:auto"><table class="analyzer-kartiq-table"><thead><tr><th>KV</th><th>ÉQUIPE</th><th>NOTE KART</th><th>NOTE RELAIS</th><th>IDENTITÉ</th><th>ACTION</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div style="overflow-x:auto"><table class="analyzer-kartiq-table"><thead><tr><th>KV</th><th>ÉQUIPE ACTUELLE</th><th>NOTE ACTUELLE</th><th>MEILLEURE NOTE</th><th>REGISTRE</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p class="spotter-intro">* Note provisoire. La meilleure note est figée au niveau historique atteint pendant la course. Un transfert ambigu reste à confirmer.</p>
  </details></div></section>`;
 }
 async function spotterStartKvCollection(){

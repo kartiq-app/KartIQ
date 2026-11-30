@@ -1,3 +1,5 @@
+V7.2.1884 — Interface KV simplifiée : Note actuelle, Meilleure note historique mémorisée côté serveur, historique par affectation ; calcul mathématique inchangé. Les KV initiaux sont automatiques ; les transferts ambigus nécessitent une correction humaine.
+
 V7.2.1883 — Suivi KV : démarrage explicite de la collecte, transfert physique confirmé (CAS serveur), historique des affectations visible en Analyzer. Les calculs KV existants sont conservés sans changement.
 
 V7.2.1882 — Durées officielles des arrêts Apex Timing persistées côté serveur lors des Sessions Course, puis exportées dans 04_PITS_RELAIS.csv (pit_time_ms, pit_in_ms, pit_out_ms, track_time_ms, relay_laps, driver_id, driver_total_ms). Les anciens IN/OUT et le live restent inchangés. Un temps absent reste vide, il n’est pas estimé.

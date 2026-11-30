@@ -1886,34 +1886,26 @@ function analyzerRenderLiveKarts(){
  const host=document.getElementById('analyzerKartMarket');if(!host)return;
  const selectedCircuit=String(analyzerSessionCircuit()||'');
  const snapshot=analyzerKartsSnapshot&&String(analyzerKartsSnapshot.circuit_id||'')===selectedCircuit?analyzerKartsSnapshot:null;
- const rows=Object.entries(snapshot?.registry||{}).filter(([,row])=>row&&typeof row==='object').map(([kv,row])=>{
+ const score=(n)=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toFixed(1);
+ const rows=Object.entries(snapshot?.registry||{}).filter(([,row])=>row&&typeof row==='object'&&row.trace!=='superseded').map(([kv,row])=>{
   const speed=row.speed||{}, valid=speed.source==='server-recorder'&&speed.epoch===snapshot.kart_scoring_epoch&&row.trace!=='interrupted';
   const reference=Number(speed.reference);
-  // A qualified physical-kart speed window can be displayed provisionally.
-  // Identity confirmation is a separate fact: it must not hide a measured
-  // potential or silently turn a provisional kart into a confirmed one.
-  const potential=valid&&speed.potential!==null&&speed.potential!==undefined&&Number.isFinite(Number(speed.potential))&&Number.isFinite(reference)&&reference>0
-   ?Math.round(Math.max(0,Math.min(100,100-1000*(Number(speed.potential)/reference-1)))*10)/10:null;
-  const potentialProvisional=potential!==null&&(!speed.confirmed||Boolean(row.autoProvisional));
-  const recent=valid&&speed.recent!==null&&speed.recent!==undefined&&Number.isFinite(Number(speed.recent))&&Number.isFinite(reference)&&reference>0
-   ?Math.round(Math.max(0,Math.min(100,100-1000*(Number(speed.recent)/reference-1)))*10)/10:null;
+  const current=valid&&speed.recent!=null&&Number.isFinite(Number(speed.recent))&&Number.isFinite(reference)&&reference>0?
+   Math.round(Math.max(0,Math.min(100,100-1000*(Number(speed.recent)/reference-1)))*10)/10:null;
+  const best=row.bestEver&&Number.isFinite(Number(row.bestEver.score))?Number(row.bestEver.score):null;
   const history=Array.isArray(row.history)?row.history:[];
   const last=history.length?history[history.length-1]:null;
   const assignment=typeof window.velocityKartRegistryLiveAssignment==='function'?window.velocityKartRegistryLiveAssignment(String(kv)):null;
-  const provisional=Boolean(row.autoProvisional);
-  const status=row.trace==='interrupted'?'TRAÇABILITÉ INTERROMPUE':provisional?'IDENTITÉ PROVISOIRE':'KV IDENTIFIÉ';
-  const team=assignment?.team||last?.teamLabel||'—';
-  return {kv:String(kv),team,status,provisional,potential,potentialProvisional,recent,laps:valid?Number(speed.validLaps)||0:0,relayLaps:valid?Number(speed.relayLaps)||0:0,updatedAt:valid?Number(speed.updatedAt)||0:0,history};
- }).sort((a,b)=>(b.potential??b.recent??-1)-(a.potential??a.recent??-1)||a.kv.localeCompare(b.kv,'fr',{numeric:true}));
- const value=n=>n==null?'—':n.toFixed(1);
- const scoringMessage={scoring:'Notes enregistrées côté serveur',tracking_not_active:'Collecte KV inactive : aucune note ne peut évoluer',waiting_for_recorder_laps:'En attente de 2 tours propres attribuables au même relais',waiting_for_kv:'Aucun kart KV enregistré'};
- const status=snapshot?`${rows.length} KV · ${scoringMessage[snapshot.kart_scoring_status]||'Collecte KV en attente'}${analyzerKartsLastError?' · Connexion : '+analyzerEscape(analyzerKartsLastError):''}`:analyzerKartsLastError?analyzerEscape(analyzerKartsLastError):'Connexion au registre KV…';
- const collecting=snapshot?.kart_scoring_status!=='tracking_not_active';
+  return {kv:String(kv),team:assignment?.team||last?.teamLabel||last?.team||'—',current,best,
+   provisional:valid?Boolean(speed.provisional||row.autoProvisional):false,
+   bestProvisional:Boolean(row.bestEver?.provisional),
+   laps:valid?Number(speed.relayLaps)||0:0,history,trace:row.trace};
+ }).sort((a,b)=>(b.current??-1)-(a.current??-1)||a.kv.localeCompare(b.kv,'fr',{numeric:true}));
+ const scoringMessage={scoring:'Notes calculées côté serveur',tracking_not_active:'Suivi arrêté : notes historiques conservées',waiting_for_recorder_laps:'En attente de nouveaux tours exploitables',waiting_for_kv:'Aucun KV enregistré'};
+ const status=snapshot?`${rows.length} KV · ${scoringMessage[snapshot.kart_scoring_status]||'Suivi KV en attente'}${analyzerKartsLastError?' · Connexion : '+analyzerEscape(analyzerKartsLastError):''}`:analyzerKartsLastError?analyzerEscape(analyzerKartsLastError):'Connexion au registre KV…';
  const actionButtons=`<div class="analyzer-karts-actions"><button type="button" onclick="analyzerActivateKartsCollection()">DÉMARRER LE SUIVI</button><button type="button" onclick="analyzerStopKartsCollection()">TERMINER LE SUIVI</button></div>`;
- const markup=`<div class="analyzer-karts-status">${status}</div>${actionButtons}${rows.length?`<table class="analyzer-kartiq-table analyzer-live-karts-table"><thead><tr><th>KV</th><th>DERNIÈRE ÉQUIPE CONNUE</th><th>NOTE KART</th><th>NOTE RELAIS</th><th>TOURS KV</th><th>TOURS RELAIS</th><th>IDENTITÉ</th><th>AFFECTATIONS</th></tr></thead><tbody>${rows.map(item=>`<tr><td class="kartiq-kart">${analyzerEscape(item.kv)}</td><td class="kartiq-team" title="${analyzerEscape(item.team)}">${analyzerEscape(item.team)}</td><td class="kartiq-score" title="${item.potentialProvisional?'Potentiel qualifié — identité physique provisoire':'Potentiel kart confirmé ou indisponible'}">${value(item.potential)}${item.potentialProvisional?'*':''}</td><td class="kartiq-score">${value(item.recent)}${item.provisional&&item.recent!==null?'*':''}</td><td>${item.laps||'—'}</td><td>${item.relayLaps||'—'}</td><td>${analyzerEscape(item.status)}</td><td><button type="button" onclick="event.stopPropagation();analyzerConfirmKartTransfer('${analyzerEscape(item.kv)}')">CONFIRMER / TRANSFÉRER</button><details><summary>${item.history.length} relais</summary>${item.history.map((h,i)=>`<div>R${i+1} · ${analyzerEscape(h.teamLabel||h.team||'—')} · ${h.score==null?'—':analyzerEscape(h.score)}</div>`).join('')}</details></td></tr>`).join('')}</tbody></table>`:'<div class="analyzer-empty">Aucun kart physique KV connu sur cette session. Les numéros Apex ne sont pas assimilés à des identités KV.</div>'}<div class="analyzer-karts-note">Notes issues du moteur KV serveur, sans calcul dans le navigateur. Relais : note provisoire dès 2 tours propres attribués. Kart : potentiel qualifié à partir d'une fenêtre de 8 tours valides. « — » = note indisponible. * Note provisoire : relais récent ou potentiel kart qualifié dont l’identité physique n’est pas encore confirmée. Une note kart provisoire ne confirme jamais le KV. La dernière équipe connue ne certifie pas une affectation actuelle.</div>`;
- // The shared host is replaced when switching Velocity/Relays/Karts.
- // A matching markup cache is not proof that the Karts table is still mounted.
- if(analyzerKartsLastMarkup===markup && host.querySelector('.analyzer-karts-status'))return;
+ const markup=`<div class="analyzer-karts-status">${status}</div>${actionButtons}${rows.length?`<table class="analyzer-kartiq-table analyzer-live-karts-table"><thead><tr><th>KV</th><th>ÉQUIPE ACTUELLE</th><th>NOTE ACTUELLE</th><th>MEILLEURE NOTE</th><th>TOURS VALIDES</th><th>REGISTRE</th></tr></thead><tbody>${rows.map(item=>`<tr><td class="kartiq-kart">${analyzerEscape(item.kv)}</td><td class="kartiq-team" title="${analyzerEscape(item.team)}">${analyzerEscape(item.team)}</td><td class="kartiq-score">${score(item.current)}${item.current!==null&&item.provisional?'*':''}</td><td class="kartiq-score">${score(item.best)}${item.best!==null&&item.bestProvisional?'*':''}</td><td>${item.laps||'—'}</td><td><details><summary>HISTORIQUE (${item.history.length})</summary>${item.history.map((h,i)=>`<div class="kv-history-entry">${i+1}. ${analyzerEscape(h.teamLabel||h.team||'—')} · ${h.score==null?'—':analyzerEscape(Number(h.score).toFixed(1))}${h.scoreProvisional?'*':''} ${i===item.history.length-1?'(en cours)':''}</div>`).join('')}<button type="button" class="kv-transfer-action" onclick="event.stopPropagation();analyzerConfirmKartTransfer('${analyzerEscape(item.kv)}')">CORRIGER UN TRANSFERT</button></details></td></tr>`).join('')}</tbody></table>`:'<div class="analyzer-empty">Aucun KV observé. Démarrez le suivi pendant un live Apex.</div>'}<div class="analyzer-karts-note">Note actuelle : rythme récent du kart dans l’équipe en cours, actualisé avec les tours valides. Meilleure note : maximum historique enregistré pendant cette course, toutes affectations confondues ; il ne baisse jamais. * Mesure provisoire, identification ou volume encore insuffisants. Les transferts physiques incertains ne sont pas attribués automatiquement : le registre permet une correction manuelle.</div>`;
+ if(analyzerKartsLastMarkup===markup&&host.querySelector('.analyzer-karts-status'))return;
  const top=host.scrollTop,left=host.scrollLeft;
  host.innerHTML=markup;analyzerKartsLastMarkup=markup;
  host.scrollTop=top;host.scrollLeft=left;
@@ -3555,7 +3547,7 @@ function analyzerSectorRankingHeader(sectorCount){
  return cells.join('');
 }
 function analyzerGeneralRankingHeader(){
- return '<th>POS</th><th>IN</th><th>KART</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th>TOURS</th><th>EN PISTE</th><th>STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th>ÉCART</th><th>PÉNA.</th><th>ARRÊT PRÉVU</th><th>KV</th><th>NOTE KART</th>';
+ return '<th>POS</th><th>IN</th><th>KART</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th>TOURS</th><th>EN PISTE</th><th>STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th>ÉCART</th><th>PÉNA.</th><th>ARRÊT PRÉVU</th><th>KV</th><th>NOTE ACTUELLE</th>';
 }
 function analyzerSyncRankingSortControl(rows=[]){
  const select=document.getElementById('analyzerSort');if(!select)return;
@@ -3924,7 +3916,7 @@ function renderAnalyzer(){
  
  const rankingTable=document.querySelector('.analyzer-ranking-table');if(rankingTable){rankingTable.classList.toggle('general-ranking-mode',analyzerRankingMode==='general');rankingTable.classList.toggle('sector-ranking-mode',analyzerRankingMode==='sectors');}
  const rankingHead=document.getElementById('analyzerRankingHead');if(rankingHead&&analyzerRankingMode!=='sectors')rankingHead.innerHTML=analyzerGeneralRankingHeader();
- if(rankingSubtitle)rankingSubtitle.textContent=analyzerRankingMode==='sectors'?(sectorCount?`Meilleurs secteurs du relais en cours — référence équipe en petit — ${sectorCount} secteur${sectorCount>1?'s':''} détecté${sectorCount>1?'s':''}`:'Aucun secteur chronométré confirmé pour cette session Apex'):'Colonnes Apex Timing enrichies par Velocity · NOTE KART* : estimation provisoire, KV non confirmé si —';
+ if(rankingSubtitle)rankingSubtitle.textContent=analyzerRankingMode==='sectors'?(sectorCount?`Meilleurs secteurs du relais en cours — référence équipe en petit — ${sectorCount} secteur${sectorCount>1?'s':''} détecté${sectorCount>1?'s':''}`:'Aucun secteur chronométré confirmé pour cette session Apex'):'Colonnes Apex Timing enrichies par Velocity · NOTE ACTUELLE* : rythme récent provisoire ; historique dans KARTS';
  const followed=(state.drivers||[]).find(d=>d.driver===state.followed_driver)||state.followed||(state.drivers||[])[0]||null;
  const ownForecast=followed?analyzerForecastFor(followed):{};const stops=analyzerStopsInfo(followed);
  document.getElementById('analyzerFollowedName').textContent=followed?.driver||'—';

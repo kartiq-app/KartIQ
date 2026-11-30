@@ -266,7 +266,7 @@ class RegistryRuns:
                     record['supersededBy']=old.get('supersededBy')
                     record['autoTeamKey']=None
                 if isinstance(old.get('speed'),dict) and old['speed'].get('source')=='server-recorder':
-                    for field in ('speed','analyzerPotential','analyzerPotentialEpoch','scoreHistory'):
+                    for field in ('speed','analyzerPotential','analyzerPotentialEpoch','scoreHistory','bestEver'):
                         if field in old:record[field]=deepcopy(old[field])
                 merged[kv]=record
             now=max(int(time.time()*1000),baseline+1)

@@ -213,10 +213,25 @@ def apply_recorder_scores(store, recording_id, teams):
         if potential is not None:
             row['analyzerPotential']=potential
             row['analyzerPotentialEpoch']=scope['epoch']
+        # V1884: the note visible as CURRENT is the scored recent window of the
+        # active assignment, not the kart's qualified historical potential.
+        # The all-time maximum captures actual observed scores and is NOT
+        # recomputed against a later fleet reference. Persist the reference
+        # used at the instant of the record for reproducibility.
+        previous_record=row.get('bestEver') if isinstance(row.get('bestEver'),dict) else {}
+        previous_score=previous_record.get('score')
+        if recent_score is not None and (previous_score is None or recent_score>float(previous_score)):
+            row['bestEver']={'score':recent_score,'at':now,'reference':reference,
+                             'pace':values['recent'],'kv':kv,
+                             'provisional':bool(values['recentProvisional']),
+                             'team':(history[index].get('team') if index<len(history) else ''),
+                             'teamLabel':(history[index].get('teamLabel') if index<len(history) else '')}
         history_score=row.setdefault('scoreHistory',[])
-        if (prior.get('potential')!=speed['potential'] or prior.get('recent')!=speed['recent']):
+        if (prior.get('potential')!=speed['potential'] or prior.get('recent')!=speed['recent'] or prior.get('reference')!=reference):
             history_score.append({'at':now,'potential':values['best'],
-                 'recent':values['recent'],'confirmed':speed['confirmed'],'epoch':scope['epoch']})
+                 'recent':values['recent'],'recentScore':recent_score,
+                 'reference':reference,'confirmed':speed['confirmed'],
+                 'assignmentIndex':index,'epoch':scope['epoch']})
             row['scoreHistory']=history_score[-1500:]
         changed+=1
     if not changed:return 0

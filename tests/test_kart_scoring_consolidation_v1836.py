@@ -137,6 +137,41 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
         self.assertEqual(latest['speed']['relayLaps'],9)
         self.assertEqual(latest['history'][1]['scoreOrigin'],'server-recorder')
 
+    def test_v1884_best_ever_survives_slow_relay_and_stale_client(self):
+        scope,registry,kv=self._seed()
+        self._record()
+        first_at=int(registry[kv]['history'][0]['at'])
+        first_laps=[{'received_at_ms':first_at+1000*(i+1),'seconds':46.1,'lap':i+1}
+                    for i in range(10)]
+        self.assertEqual(apply_recorder_scores(self.store,'REC-1',{17:{'laps':first_laps}}),1)
+        state=KartScoringScope(self.store).read(self.workspace,self.ctx)['registry']
+        initial=json.loads(state['registry_json'])[kv]
+        initial_best=initial['bestEver']['score']
+        self.assertIsNotNone(initial['bestEver']['reference'])
+        self.assertEqual(initial_best,initial['history'][0]['score'])
+        at=first_at+25_000
+        rows=json.loads(state['registry_json'])
+        rows[kv]['history'].append({'team':'apex:28','teamLabel':'ÉQUIPE B','at':at})
+        rows[kv]['autoProvisional']=False
+        self.assertTrue(RegistryRuns(self.store).save(self.workspace,scope['run_id'],rows,
+                base_updated_at_ms=int(state['updated_at_ms']),**self.ctx)[0])
+        slow=[{'received_at_ms':at+1000*(i+1),'seconds':50.5,'lap':i+1}
+              for i in range(10)]
+        self.assertEqual(apply_recorder_scores(self.store,'REC-1',
+                         {17:{'laps':first_laps},28:{'laps':slow}}),1)
+        latest=KartScoringScope(self.store).read(self.workspace,self.ctx)['registry']
+        result=json.loads(latest['registry_json'])[kv]
+        self.assertLess(result['history'][-1]['score'],initial_best)
+        self.assertEqual(result['bestEver']['score'],initial_best)
+        self.assertEqual(result['history'][0]['score'],initial['history'][0]['score'])
+        # A browser writing an obsolete or forged best cannot change the server record.
+        copy=json.loads(latest['registry_json'])
+        copy[kv]['bestEver']={'score':0}
+        ok,new=RegistryRuns(self.store).save(self.workspace,scope['run_id'],copy,
+                   base_updated_at_ms=int(latest['updated_at_ms']),**self.ctx)
+        self.assertTrue(ok)
+        self.assertEqual(json.loads(new['registry_json'])[kv]['bestEver']['score'],initial_best)
+
     def test_short_pit_cycle_is_not_scored_as_a_fast_track_lap(self):
         registry={'KV01':{'kv':'KV01','history':[{'team':'apex:17','at':1000}]}}
         laps=[{'lap':i,'received_at_ms':2000+i*1000,'seconds':50.0} for i in range(1,11)]
