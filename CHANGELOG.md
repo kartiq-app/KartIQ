@@ -1,3 +1,9 @@
+## V7.2.1883 — REGISTRE KV : CONFIRMATION DES TRANSFERTS
+- Bouton explicite de lancement/arrêt de collecte dans Analyzer Karts ; ouverture en lecture seule.
+- Endpoint de confirmation d’affectation avec isolation par course, contrôle de révision et prévention des conflits d’identité.
+- Conservation chronologique des relais et affichage de l’historique KV ; aucun changement de formule.
+- PWA et version actualisées.
+
 ## V7.2.1882 — HISTORIQUE TEMPS STANDS APEX
 - Migration additive de la table velocity_recorder_pits (SQLite/Postgres).
 - Sauvegarde des champs officiels D[row].P d’Apex Timing sur les passages IN et OUT lors du backfill de Session Course.

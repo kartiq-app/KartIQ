@@ -916,12 +916,20 @@ function velocityKartIdentityForDriver(driver){
   if(!assignment?.kv)continue;
   const kv=String(assignment.kv);
   const row=registry[kv];
-  if(!row||row.trace==='interrupted')continue;
+  if(!row||row.trace==='interrupted'||row.trace==='superseded')continue;
   // An old assignment cannot claim a KV provisionally allocated to another team.
   if(row.autoProvisional&&row.autoTeamKey&&row.autoTeamKey!==teamKey)continue;
   const verified=assignment.status==='track'&&!assignment.pendingReplacementKv&&!assignment.estimated;
   if(verified)candidates.push({kv,teamKey,verified:true,provisional:false});
  }
+ // The latest confirmed server assignment is authoritative, regardless of
+ // whether this browser has ever used Spotter drag-and-drop.
+ const confirmed=Object.entries(registry).find(([,row])=>{
+  if(!row||row.autoProvisional||row.trace==='interrupted'||row.trace==='superseded')return false;
+  const history=Array.isArray(row.history)?row.history:[];
+  return history.length&&history[history.length-1]?.team===teamKey;
+ });
+ if(confirmed)return {kv:String(confirmed[0]),teamKey,verified:true,provisional:false};
  // A confirmed physical transfer wins, otherwise the SQL provisional
  // allocation is authoritative for both the registry and Analyzer.
  if(candidates.length)return candidates[0];
@@ -938,7 +946,7 @@ function velocityKartUnifiedRating(driver,rankings=null){
  if(!identity?.kv)return {kv:null,value:null,provisional:false};
  const kv=String(identity.kv);
  const row=spotterState.kartRegistry?.[kv];
- if(!row||row.trace==='interrupted')return {kv:null,value:null,provisional:false};
+ if(!row||row.trace==='interrupted'||row.trace==='superseded')return {kv:null,value:null,provisional:false};
  const list=rankings||((typeof window.velocityKartScoreRankings==='function')?window.velocityKartScoreRankings():[]);
  const entry=list.find(item=>String(item.kv||'')===kv&&String(item.id||'').startsWith('KV:'));
  const official=entry&&!entry.localReference&&spotterValidScore(entry.potential)?Number(entry.potential):null;
@@ -952,7 +960,7 @@ function velocityKartUnifiedRating(driver,rankings=null){
 window.velocityKartUnifiedRating=velocityKartUnifiedRating;
 window.velocityKartRegistryLiveAssignment=function(kv){
  const row=spotterState.kartRegistry?.[String(kv)];
- if(!row||row.trace==='interrupted')return null;
+ if(!row||row.trace==='interrupted'||row.trace==='superseded')return null;
  const drivers=(typeof spotterLiveState==='function'?spotterLiveState()?.drivers:null)||[];
  const driver=drivers.find(d=>velocityKartIdentityForDriver(d)?.kv===String(kv));
  return driver?{driver,team:driver.driver||'',kv:String(kv)}:null;
@@ -2220,8 +2228,67 @@ function spotterRenderQueueColumns(){
  }
  return `<div class="spotter-queues-layout queues-${count}">${columns.join('')}</div>`;
 }
+// V1883: a compact reader of the SAME server-authoritative KV registry.
+// This does not evaluate scores or infer physical identities from Apex numbers.
+function spotterKartTrackingPanel(){
+ const items=Object.entries(spotterState.kartRegistry||{}).filter(([,row])=>row&&row.trace!=='superseded');
+ const rows=items.slice(0,250).map(([kv,row])=>{
+  const history=Array.isArray(row.history)?row.history:[];
+  const current=history.length?history[history.length-1]:null;
+  const reference=Number(row.speed?.reference);
+  const speed=Number(row.speed?.potential);
+  const recent=Number(row.speed?.recent);
+  const note=(v)=>Number.isFinite(v)&&Number.isFinite(reference)&&reference>0?
+   String(Math.round(Math.max(0,Math.min(100,100-1000*(v/reference-1)))*10)/10):'—';
+  const potential=row.speed?.potential==null?'—':note(speed);
+  const relay=row.speed?.recent==null?'—':note(recent);
+  return `<tr><td>${spotterEscape(kv)}</td><td>${spotterEscape(spotterDisplayName(current?.teamLabel||current?.team||'—'))}</td><td>${spotterEscape(potential)}</td><td>${spotterEscape(relay)}</td><td>${row.autoProvisional?'Provisoire':'Confirmé'}</td><td><button type="button" class="spotter-secondary" onclick="spotterConfirmPhysicalKart('${spotterEscapeJs(kv)}')">CONFIRMER / TRANSFÉRER</button><details><summary>${history.length} relais</summary>${history.map((event,i)=>`<div>R${i+1} · ${spotterEscape(spotterDisplayName(event.teamLabel||event.team))} · ${event.score==null?'—':spotterEscape(event.score)}</div>`).join('')}</details></td></tr>`;
+ }).join('');
+ return `<section class="spotter-card" style="margin-bottom:12px"><div class="spotter-card-body"><details id="spotterKvRegistryDetails"><summary style="cursor:pointer;font-weight:800">SUIVI KARTS · REGISTRE KV (${items.length})</summary>
+ <p class="spotter-intro">Registre partagé avec Analyzer · Les notes sont calculées par le serveur.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="spotter-secondary" onclick="spotterStartKvCollection()">DÉMARRER LE SUIVI</button><button type="button" class="spotter-secondary" onclick="spotterStopKvCollection()">TERMINER LE SUIVI</button></div>
+ <div style="overflow-x:auto"><table class="analyzer-kartiq-table"><thead><tr><th>KV</th><th>ÉQUIPE</th><th>NOTE KART</th><th>NOTE RELAIS</th><th>IDENTITÉ</th><th>ACTION</th></tr></thead><tbody>${rows}</tbody></table></div>
+ </details></div></section>`;
+}
+async function spotterStartKvCollection(){
+ try{
+  const response=await fetch('/api/spotter-kv-tracking',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Démarrage impossible');
+  await spotterPullRegistry({forceServer:true});await spotterRegistrySeedLiveTeams();window.alert('Collecte KV démarrée côté serveur.');
+ }catch(error){window.alert(String(error?.message||error));}
+}
+async function spotterStopKvCollection(){
+ if(!window.confirm('Terminer la collecte KV ? Le registre et ses notes seront conservés.'))return;
+ try{
+  const response=await fetch('/api/spotter-kv-tracking',{method:'DELETE'});
+  const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Arrêt impossible');
+  window.alert('Collecte KV arrêtée. Historique conservé.');
+ }catch(error){window.alert(String(error?.message||error));}
+}
+async function spotterConfirmPhysicalKart(kv){
+ if(!spotterRegistryRunId||!spotterRegistryReady){window.alert('Registre non synchronisé');return;}
+ const drivers=(spotterLiveState()?.drivers||[]).filter(d=>Number(d.apex_row)>0);
+ const hint=drivers.slice(0,25).map(d=>`${d.apex_row}: ${d.driver||'Équipe'}`).join('\n');
+ const choice=window.prompt(`Affectation physique de ${kv} : numéro de ligne Apex\n${hint}`);
+ if(choice===null)return;
+ const driver=drivers.find(d=>Number(d.apex_row)===Number(choice.trim()));
+ if(!driver){window.alert('Équipe introuvable : transfert annulé');return;}
+ if(!window.confirm(`Confirmer ${kv} → ${driver.driver||driver.apex_row} ?`))return;
+ try{
+  const response=await fetch('/api/spotter-registry/confirm-transfer',{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({run_id:spotterRegistryRunId,
+    base_updated_at_ms:spotterRegistryUpdatedAt,kv,
+    team:`apex:${driver.apex_row}`,team_label:String(driver.driver||'')})});
+  const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Transfert refusé');
+  spotterState.kartRegistry=spotterClone(data.registry);
+  spotterRegistryUpdatedAt=Number(data.registry_updated_at_ms)||spotterRegistryUpdatedAt;
+  spotterPublishKartScoreReference();renderSpotterFoundation('live');
+ }catch(error){window.alert(String(error?.message||error));void spotterPullRegistry({forceServer:true});}
+}
 function renderSpotterFoundation(forceStep){
  const root=document.getElementById('spotterApp');if(!root)return;
+ // The live Spotter rerenders often: retain the user's open KV register.
+ const kvDetailsOpen=Boolean(root.querySelector('#spotterKvRegistryDetails')?.open);
  const step=forceStep||(spotterState.configured?(spotterState.recalibrating?'recalibrate':'live'):'mode');
  spotterUiStep=step;
  root.innerHTML=`<div class="spotter-shell">
@@ -2238,6 +2305,7 @@ function renderSpotterFoundation(forceStep){
    <section class="spotter-card"><div class="spotter-card-head"><h2>Ajouter un kart</h2></div><div class="spotter-card-body"><p class="spotter-intro">Ajoutez un ou plusieurs karts remis en service. Chaque colonne correspond à une file, comme dans la préparation Quick Change. Les nouveaux karts sont ajoutés en dernière position.</p>${spotterRenderAddKartFiles()}<button class="spotter-primary" type="button" onclick="spotterConfirmAddKarts()">AJOUTER</button><button class="spotter-secondary spotter-cancel-setup" type="button" onclick="spotterCancelAddKart()">ANNULER</button></div></section>
   </div>
   <div class="spotter-step ${step==='live'?'active':''}" id="spotterLiveStep">
+   ${spotterKartTrackingPanel()}
    ${spotterState.freeMode?`<div class="spotter-free-status"><strong>MODE AUTO — SUIVI ESTIMÉ</strong><span>Depuis ${new Date(Number(spotterState.freeStartedAt||Date.now())).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · ${spotterState.freePitIns} entrée(s) · ${spotterState.freePitOuts} sortie(s)</span></div>`:''}
    <div class="spotter-live-desktop-layout">
     <div class="spotter-desktop-queues">
@@ -2265,6 +2333,8 @@ function renderSpotterFoundation(forceStep){
   </div>
   ${spotterReplacementOverlay()}
  </div>`;
+ const kvDetails=root.querySelector('#spotterKvRegistryDetails');
+ if(kvDetails)kvDetails.open=kvDetailsOpen;
  spotterUpdateSyncBadge();
 }
 function spotterDisplayName(value){
@@ -2449,7 +2519,11 @@ function spotterStartScheduledWork(){
  setInterval(spotterRunRegistryCycle,2000);
  setInterval(spotterRunMetricsCycle,2000);
  setInterval(()=>{
-  if((spotterState.kartTrackingEnabled||document.getElementById('spotterRegistryOverlay'))&&Date.now()>=spotterRegistryNextRetryAt)spotterPullRegistry();
+  const tracking=window.velocityKartScoringStatus&&window.velocityKartScoringStatus!=='tracking_not_active';
+  if((tracking||spotterState.kartTrackingEnabled||document.getElementById('spotterRegistryOverlay'))&&Date.now()>=spotterRegistryNextRetryAt){
+   void spotterPullRegistry();
+   if(tracking)void spotterRegistrySeedLiveTeams();
+  }
  },3000);
 }
 document.addEventListener('DOMContentLoaded',spotterStartScheduledWork);

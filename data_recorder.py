@@ -2111,7 +2111,13 @@ class DataRecorderWorker:
                         # Off the Apex WebSocket path: physical KV scores are
                         # produced on Render, even if every browser is closed.
                         # Never infer KV from an Apex kart/team number alone.
-                    if str(self.recording.get("name") or "").startswith(("SESSION_V1796:", "KV_TRACK_V1851:")):
+                    # A user may explicitly bind an existing Lab recorder to
+                    # Karts. Allow its score worker to evaluate the bound KV
+                    # without spawning a second Apex connection.
+                    kv_bound=bool(self.store._execute(
+                        "SELECT recording_id FROM velocity_kv_recorder_bindings WHERE recording_id=?",
+                        (str(self.id),),fetchone=True))
+                    if str(self.recording.get("name") or "").startswith(("SESSION_V1796:", "KV_TRACK_V1851:")) or kv_bound:
                         try:
                             from backend.services.spotter_kv_scores import apply_recorder_scores
                             apply_recorder_scores(self.store, self.id, teams)

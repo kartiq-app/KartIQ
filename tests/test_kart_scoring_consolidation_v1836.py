@@ -137,6 +137,15 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
         self.assertEqual(latest['speed']['relayLaps'],9)
         self.assertEqual(latest['history'][1]['scoreOrigin'],'server-recorder')
 
+    def test_short_pit_cycle_is_not_scored_as_a_fast_track_lap(self):
+        registry={'KV01':{'kv':'KV01','history':[{'team':'apex:17','at':1000}]}}
+        laps=[{'lap':i,'received_at_ms':2000+i*1000,'seconds':50.0} for i in range(1,11)]
+        laps[5]['seconds']=48.0  # an in-range pit outlap, not a 48-second track lap
+        teams={17:{'laps':laps,'pits':[{'event':'IN','lap':5}]}}
+        result=_evaluate(registry,teams,1000)['KV01']
+        self.assertEqual(result['validLaps'],9)
+        self.assertEqual(result['best'],50.0)
+
     def test_relay_transition_does_not_transfer_prior_team_laps(self):
         reg={'KV01':{'kv':'KV01','history':[
                {'team':'apex:17','at':1000,'source':'initial-live'},

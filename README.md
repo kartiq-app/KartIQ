@@ -1,3 +1,5 @@
+V7.2.1883 — Suivi KV : démarrage explicite de la collecte, transfert physique confirmé (CAS serveur), historique des affectations visible en Analyzer. Les calculs KV existants sont conservés sans changement.
+
 V7.2.1882 — Durées officielles des arrêts Apex Timing persistées côté serveur lors des Sessions Course, puis exportées dans 04_PITS_RELAIS.csv (pit_time_ms, pit_in_ms, pit_out_ms, track_time_ms, relay_laps, driver_id, driver_total_ms). Les anciens IN/OUT et le live restent inchangés. Un temps absent reste vide, il n’est pas estimé.
 
 V7.2.1881 — Focus Sprint et Endurance : a chaque nouveau tour valide du pilote suivi, delta de 10 secondes par rapport au P1 (ou P2 si premier), puis retour automatique au chrono. Aucun changement du classement LIVE ni du moteur serveur.

@@ -59,7 +59,7 @@ def _evaluate(registry, teams, run_started):
     """Map observed laps to identity intervals without transferring old teams."""
     measurements={}
     for kv,row in registry.items():
-        if not isinstance(row,dict) or row.get('trace')=='interrupted':continue
+        if not isinstance(row,dict) or row.get('trace') in ('interrupted','superseded'):continue
         events=_chronological_history(row.get('history') or [])
         intervals=[]
         all_laps=[]
@@ -70,8 +70,19 @@ def _evaluate(registry, teams, run_started):
             start=max(int(run_started or 0),int(event.get('at') or 0))
             end=int(events[index+1].get('at') or 0) if index+1<len(events) else None
             bucket=teams.get(row_id) or teams.get(str(row_id)) or {}
+            # Pit IN at lap N is followed by the outlap N+1. Exclude that
+            # entire lap even if its numeric time is inside the scoring range
+            # (e.g. a 46-50 s pit cycle on a 50 s circuit).
+            excluded_laps=set()
+            for pit in bucket.get('pits') or []:
+                if str(pit.get('event') or '').upper()=='IN':
+                    try: excluded_laps.add(int(pit.get('lap'))+1)
+                    except (ValueError,TypeError): pass
             samples=[]
             for lap in bucket.get('laps') or []:
+                try:
+                    if int(lap.get('lap') or -1) in excluded_laps:continue
+                except (TypeError,ValueError):continue
                 # History backfill has retrieval time, NOT lap-passage time.
                 # Never credit those laps to an individual KV/relay.
                 if lap.get('origin') == 'backfill':continue

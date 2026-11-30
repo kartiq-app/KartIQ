@@ -253,6 +253,18 @@ class RegistryRuns:
                         for field in ('score','scoreProvisional','scoreOrigin','updatedAt'):
                             event[field]=official.get(field)
                 record={**old,**row,'history':combined}
+                # Explicit physical confirmations belong to the server. An old
+                # Spotter snapshot is allowed to add events, not to erase the
+                # confirmed identity or resurrect a superseded provisional slot.
+                if old.get('confirmedAt'):
+                    record['confirmedAt']=old['confirmedAt']
+                    record['autoProvisional']=False
+                    record['autoTeamKey']=old.get('autoTeamKey')
+                    record['currentTeam']=old.get('currentTeam')
+                if old.get('trace')=='superseded':
+                    record['trace']='superseded'
+                    record['supersededBy']=old.get('supersededBy')
+                    record['autoTeamKey']=None
                 if isinstance(old.get('speed'),dict) and old['speed'].get('source')=='server-recorder':
                     for field in ('speed','analyzerPotential','analyzerPotentialEpoch','scoreHistory'):
                         if field in old:record[field]=deepcopy(old[field])
@@ -265,6 +277,82 @@ class RegistryRuns:
             )
             if not result:return False,self._row(workspace)
             return True,{**current,"registry_json":_json(merged),"updated_at_ms":now}
+
+    def confirm_transfer(self, workspace, run_id, kv, team, team_label="", *, base_updated_at_ms=None, **context):
+        """Explicit, race-scoped physical KV confirmation/transfer.
+
+        Only a user-confirmed transfer may change a physical identity. SQL CAS
+        prevents another Spotter/Analyzer browser from losing an assignment.
+        Returns (ok, run, error). No score is calculated in this request.
+        """
+        kv = str(kv or "").strip().upper()
+        team = str(team or "").strip()
+        if not (kv.startswith("KV") and kv[2:].isdigit() and 1 <= int(kv[2:]) <= 250):
+            return False, None, "Numéro KV invalide"
+        if not (team.startswith("apex:") and team[5:].isdigit() and int(team[5:]) > 0):
+            return False, None, "Équipe Apex invalide"
+        if base_updated_at_ms is None:
+            return False, None, "Révision du registre absente"
+        with self.store._lock:
+            current = self.current(workspace, **context)
+            if str(current['run_id']) != str(run_id):
+                return False, current, "La course active a changé"
+            baseline = int(current.get('updated_at_ms') or 0)
+            if int(base_updated_at_ms) != baseline:
+                return False, current, "Le registre a changé, rechargez les affectations"
+            rows = _read_json(current.get('registry_json'))
+            row = rows.get(kv)
+            if not isinstance(row, dict):
+                return False, current, "KV introuvable dans le registre"
+            history = _chronological_history(row.get('history') or [])
+            last = history[-1] if history else None
+            if last and str(last.get('team')) == team and not row.get('autoProvisional'):
+                return True, current, "déjà confirmé"
+            for other_kv, other in rows.items():
+                if other_kv == kv or not isinstance(other, dict) or other.get('trace') in ('superseded','interrupted'):
+                    continue
+                other_events = _chronological_history(other.get('history') or [])
+                other_team = str((other_events[-1] if other_events else {}).get('team') or '')
+                if other_team != team:
+                    continue
+                if not other.get('autoProvisional'):
+                    return False, current, f"Équipe déjà affectée au {other_kv} : résolvez le conflit"
+                # Preserve the temporary trace in archives without letting it
+                # claim the same active Apex team as this confirmed physical KV.
+                other['trace'] = 'superseded'
+                other['supersededBy'] = kv
+                other['autoTeamKey'] = None
+            now = max(int(time.time()*1000), baseline+1)
+            if last and str(last.get('team')) == team:
+                # First confirmation does not invent an extra relay boundary.
+                last['identityConfirmedAt'] = now
+                last['identityConfirmed'] = True
+            else:
+                history.append({'team':team,'teamLabel':_title(team_label) or team,
+                                'at':now,'source':'confirmed-transfer',
+                                'identityConfirmed':True,'identityConfirmedAt':now,
+                                'score':None})
+                # Kart potential belongs to the physical machine; recent pace
+                # belongs to the relay that just ended. Never display that
+                # relay pace as the new team's current performance.
+                if isinstance(row.get('speed'),dict):
+                    row['speed']['recent']=None
+                    row['speed']['relayLaps']=0
+                    row['speed']['updatedAt']=now
+            row['history'] = history
+            row['trace'] = 'active'
+            row['autoProvisional'] = False
+            row['autoTeamKey'] = team
+            row['confirmedAt'] = now
+            row['currentTeam'] = team
+            rows[kv] = row
+            updated = self.store._execute(
+                """UPDATE velocity_spotter_registry_runs SET registry_json=?,updated_at_ms=?
+                WHERE workspace_id=? AND run_id=? AND updated_at_ms=? RETURNING run_id""",
+                (_json(rows),now,workspace,run_id,baseline),fetchone=True)
+            if not updated:
+                return False, self._row(workspace), "Conflit de synchronisation, réessayez"
+            return True, {**current, 'registry_json':_json(rows), 'updated_at_ms':now}, "confirmé"
 
     def seed_live(self, workspace, run_id, teams, **context):
         """CAS-safe provisional KV slots. Never asserts a physical kart identity."""

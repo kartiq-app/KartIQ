@@ -3443,6 +3443,32 @@ def update_spotter_registry():
         return jsonify(ok=False,error="Sauvegarde registre impossible",detail=str(exc)),503
 
 
+@app.post("/api/spotter-registry/confirm-transfer")
+def velocity_confirm_physical_kv_transfer():
+    """An explicit human confirmation; no inferred assignment from Apex alone."""
+    body=request.get_json(silent=True) or {}
+    try:
+        revision=int(body.get('base_updated_at_ms'))
+    except (ValueError,TypeError):
+        return jsonify(ok=False,error="Révision du registre manquante"),400
+    try:
+        workspace,context=_spotter_registry_run_context()
+        if not context.get('circuit_id'):
+            return jsonify(ok=False,error="Sélectionnez un circuit"),400
+        runs=RegistryRuns(_spotter_persistent_store())
+        ok,run,message=runs.confirm_transfer(workspace,str(body.get('run_id') or ''),
+            body.get('kv'),body.get('team'),body.get('team_label'),
+            base_updated_at_ms=revision,**context)
+        if not ok:
+            return jsonify(ok=False,error=message,
+                registry_updated_at_ms=int((run or {}).get('updated_at_ms') or 0)), (409 if run is not None else 400)
+        return jsonify(ok=True,status=message,registry=json.loads(run['registry_json']),
+            registry_updated_at_ms=int(run['updated_at_ms']),**_spotter_registry_response(run))
+    except Exception:
+        app.logger.exception('Confirmation du transfert KV')
+        return jsonify(ok=False,error="Confirmation du KV indisponible"),503
+
+
 @app.post("/api/spotter-registry/seed-live")
 def seed_spotter_registry_live():
     """Server-authoritative initial KV labels, provisional until Spotter confirms."""
