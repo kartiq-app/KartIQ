@@ -5,7 +5,7 @@ import json
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1888"
+APP_VERSION = "7.2.1889"
 APP_RELEASE_NAME = "ANALYZER CLASSEMENT KARTS ET TPS EN PISTE"
 
 

@@ -1,3 +1,5 @@
+V7.2.1889 — KARTS Analyzer : défilement vertical tactile / trackpad, passage naturel au défilement de la page aux extrémités, en-tête fixe et position de défilement conservée pendant les rafraîchissements. 15 lignes visibles au maximum sur bureau, limite adaptée sur mobile ; aucune modification des notes KV ni du live Apex.
+
 V7.2.1888 — Carte KARTS : colonnes Kart et KV de même largeur (12 %), Équipe/Pilote élargie (46 %), Velocity et Perf. Live à 15 % chacune. Aucun changement de calcul ni de collecte Apex.
 
 V7.2.1888 — Analyzer : colonnes PERF. LIVE et VELOCITY (5,2 % chacune), ÉQUIPE / PILOTE élargie à 24,6 %, libellés harmonisés dans les tableaux KARTS. Aucun changement de calcul des notes ni de collecte Apex.

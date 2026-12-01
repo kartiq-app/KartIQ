@@ -3072,7 +3072,7 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-live-karts-table .kartiq-score{min-width:66px}
 .analyzer-live-karts-table td details{margin:0;max-width:none}
 .analyzer-live-karts-table td details summary{white-space:nowrap;cursor:pointer;font-weight:900}
-.analyzer-karts-ranking-list{max-height:650px;overflow-y:auto;overflow-x:auto;overscroll-behavior:contain}
+.analyzer-karts-ranking-list{max-height:650px;overflow-y:auto;overflow-x:auto;overscroll-behavior-y:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable}
 .analyzer-karts-ranking-list .analyzer-live-karts-table thead{position:sticky;top:0;z-index:2;background:#151a23}
 .analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr{height:40px}
 @media(max-width:800px){.analyzer-karts-ranking-list{max-height:55vh}}
@@ -3181,4 +3181,31 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 }
 .analyzer-karts-ranking-list .analyzer-live-karts-table .kv-history-entry {
   white-space:normal;overflow-wrap:anywhere;
+}
+
+/* V7.2.1889 — KARTS: scroll within the leaderboard after 15 rows,
+   return wheel/touch scroll to the Analyzer page at either boundary.
+   Fewer rows fit naturally without an artificial scrollbar. */
+.analyzer-karts-ranking-list {
+  max-height: min(650px, calc(15 * 40px + 46px));
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior-y: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+  position: relative;
+}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead {
+  position: sticky; top: 0; z-index: 3; background: #151a23;
+}
+@media (max-width: 800px) {
+  .analyzer-karts-ranking-list { max-height: min(646px, 55dvh); }
+}
+
+/* Do not trap vertical scrolling on the KARTS container once its list reaches an edge. */
+#analyzerVelocityPanel .analyzer-kartiq-wrap:has(.analyzer-karts-ranking-list),
+.analyzer-strategy-column .analyzer-kartiq-wrap:has(.analyzer-karts-ranking-list) {
+  overscroll-behavior-y: auto!important;
 }
