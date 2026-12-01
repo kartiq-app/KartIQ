@@ -2839,7 +2839,7 @@ function analyzerPhysicalKartRating(driver,providedRankings=null){
  }
  return {kv:null,value:null,provisional:false};
 }
-// V7.2.1885 — a single KV identity and the persistent bestEver are shared with Spotter.
+// V7.2.1886 — a single KV identity and the persistent bestEver are shared with Spotter.
 function analyzerKartRankingNotes(driver){
  const current=analyzerPhysicalKartRating(driver);
  const kv=current?.kv;
@@ -3567,7 +3567,7 @@ function analyzerGeneralRankingHeader(){
 function analyzerSyncRankingSortControl(rows=[]){
  const select=document.getElementById('analyzerSort');if(!select)return;
  if(analyzerRankingMode!=='sectors'){
-  const options=[['position','Position'],['average','T.MOYEN'],['track_desc','Temps en piste'],['track_desc','Tps. en piste'],['score','Note actuelle'],['stops','Passages']];
+  const options=[['position','Position'],['average','T.MOYEN'],['track_desc','Tps. en piste'],['score','Note actuelle'],['stops','Passages']];
   const signature='general';
   if(select.dataset.mode!==signature){select.innerHTML=options.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');select.dataset.mode=signature;}
   select.disabled=false;select.value=analyzerSort;
