@@ -2839,7 +2839,7 @@ function analyzerPhysicalKartRating(driver,providedRankings=null){
  }
  return {kv:null,value:null,provisional:false};
 }
-// V7.2.1887 — a single KV identity and the persistent bestEver are shared with Spotter.
+// V7.2.1888 — a single KV identity and the persistent bestEver are shared with Spotter.
 function analyzerKartRankingNotes(driver){
  const current=analyzerPhysicalKartRating(driver);
  const kv=current?.kv;

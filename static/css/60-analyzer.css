@@ -3080,7 +3080,7 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-strategy-column .analyzer-kartiq-wrap:has(.analyzer-karts-ranking-list){max-height:none;overflow:visible}
 
 
-/* V7.2.1887 — realign general Analyzer column widths after KV/notes relocation.
+/* V7.2.1888 — realign general Analyzer column widths after KV/notes relocation.
    Old nth-child(4) used to be Team, and inherited 22% even after becoming KV.
    Keep Team (now nth-child(7)) by far the widest field. */
 .analyzer-ranking-table.general-ranking-mode {
@@ -3143,4 +3143,42 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 @media (max-width:900px){
  .analyzer-ranking-wrap{overflow-x:auto!important}
  .analyzer-ranking-table.general-ranking-mode{min-width:1100px!important;max-width:none!important}
+}
+
+
+/* V7.2.1888 — KARTS: compact Kart and KV (same width), widest team column.
+   Scope strictly to KARTS leaderboard, not relay-score tables. */
+.analyzer-karts-ranking-list .analyzer-live-karts-table {
+  width:100%!important;
+  min-width:540px!important;
+  table-layout:fixed!important;
+}
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td) {
+  box-sizing:border-box!important;
+  min-width:0!important;
+  max-width:none!important;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(1) { width:15%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(2) { width:15%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(3) { width:12%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(4) { width:12%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(5) {
+  width:46%!important;
+  text-align:left!important;
+}
+.analyzer-karts-ranking-list .analyzer-live-karts-table .kartiq-team {
+  min-width:0!important;
+  max-width:none!important;
+}
+.analyzer-karts-ranking-list .analyzer-live-karts-table td details {
+  min-width:0!important;max-width:100%!important;overflow:hidden;
+}
+.analyzer-karts-ranking-list .analyzer-live-karts-table td details[open] {
+  overflow:visible;white-space:normal;
+}
+.analyzer-karts-ranking-list .analyzer-live-karts-table .kv-history-entry {
+  white-space:normal;overflow-wrap:anywhere;
 }
