@@ -1,3 +1,4 @@
+V7.2.1885 — Amélioration Analyzer : deux notes KV dans le classement, temps en piste à la place du prévisionnel, carte Karts triée par meilleure note, 15 lignes visibles avec défilement. Calculs KV inchangés.
 V7.2.1884 — Interface KV simplifiée : Note actuelle, Meilleure note historique mémorisée côté serveur, historique par affectation ; calcul mathématique inchangé. Les KV initiaux sont automatiques ; les transferts ambigus nécessitent une correction humaine.
 
 V7.2.1883 — Suivi KV : démarrage explicite de la collecte, transfert physique confirmé (CAS serveur), historique des affectations visible en Analyzer. Les calculs KV existants sont conservés sans changement.

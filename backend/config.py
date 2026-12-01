@@ -5,8 +5,8 @@ import json
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1884"
-APP_RELEASE_NAME = "NOTE ACTUELLE ET MEILLEURE NOTE KV"
+APP_VERSION = "7.2.1885"
+APP_RELEASE_NAME = "ANALYZER CLASSEMENT KARTS ET TPS EN PISTE"
 
 
 def _circuit_sort_key(circuit):

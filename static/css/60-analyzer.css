@@ -3051,3 +3051,30 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-live-karts-table .kartiq-score{font-variant-numeric:tabular-nums;min-width:78px}
 .analyzer-live-karts-table .kv-history-entry{padding:5px 0;border-bottom:1px solid #29394c;white-space:normal;line-height:1.4}
 .analyzer-live-karts-table .kv-transfer-action{margin-top:8px;font-size:10px;padding:5px 7px}
+
+/* V7.2.1885 — Analyzer focused kart columns and 15-row scrollable kart leaderboard */
+@media (min-width:1400px){
+ .analyzer-desktop-dashboard{grid-template-columns:minmax(0,1.9fr) minmax(410px,.9fr)}
+}
+.analyzer-ranking-table.general-ranking-mode th:nth-child(4),
+.analyzer-ranking-table.general-ranking-mode td:nth-child(4){width:auto;min-width:46px;max-width:none}
+.analyzer-ranking-table.general-ranking-mode th:nth-child(7),
+.analyzer-ranking-table.general-ranking-mode td:nth-child(7),
+.analyzer-ranking-table.general-ranking-mode .a-team{width:auto;min-width:145px;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.analyzer-ranking-table.general-ranking-mode th,
+.analyzer-ranking-table.general-ranking-mode td{padding-left:5px;padding-right:5px}
+.analyzer-ranking-table.general-ranking-mode .a-note{font-weight:900;font-variant-numeric:tabular-nums;min-width:52px}
+.analyzer-ranking-table.general-ranking-mode .a-kv{font-weight:900;color:#bcd3ec}
+.analyzer-strategy-column .analyzer-live-karts-table{width:100%;min-width:490px;font-size:10px}
+.analyzer-strategy-column .analyzer-live-karts-table th,
+.analyzer-strategy-column .analyzer-live-karts-table td{padding:9px 5px}
+.analyzer-live-karts-table .kartiq-team{min-width:105px;max-width:200px}
+.analyzer-live-karts-table .kartiq-score{min-width:66px}
+.analyzer-live-karts-table td details{margin:0;max-width:none}
+.analyzer-live-karts-table td details summary{white-space:nowrap;cursor:pointer;font-weight:900}
+.analyzer-karts-ranking-list{max-height:650px;overflow-y:auto;overflow-x:auto;overscroll-behavior:contain}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead{position:sticky;top:0;z-index:2;background:#151a23}
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr{height:40px}
+@media(max-width:800px){.analyzer-karts-ranking-list{max-height:55vh}}
+/* Keep the 15-row KV list vertically scrollable without clipping it in the parent card. */
+.analyzer-strategy-column .analyzer-kartiq-wrap:has(.analyzer-karts-ranking-list){max-height:none;overflow:visible}

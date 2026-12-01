@@ -1,3 +1,5 @@
+V7.2.1885 — Analyzer : réorganisation du classement (POS, IN, KART, KV, NOTE ACTUELLE, NOTE, ÉQUIPE / PILOTE), durée réelle en piste au lieu de l’arrêt prévu ; classement KARTS sur meilleure note historique décroissante (15 lignes visibles, défilement), note actuelle, kart Apex, KV et équipe. Même registre de notes KV ; moteur de calcul inchangé.
+
 ## V7.2.1884 — NOTES ACTUELLES ET MEILLEUR SCORE HISTORIQUE
 - Calcul KV de référence inchangé : note actuelle = score du rythme récent, meilleure note = maximum de scores observés pendant la collecte.
 - Maximum conservé côté serveur avec horodatage et référence utilisée ; notes d’affectation conservées dans le registre.
