@@ -3080,7 +3080,7 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-strategy-column .analyzer-kartiq-wrap:has(.analyzer-karts-ranking-list){max-height:none;overflow:visible}
 
 
-/* V7.2.1886 — realign general Analyzer column widths after KV/notes relocation.
+/* V7.2.1887 — realign general Analyzer column widths after KV/notes relocation.
    Old nth-child(4) used to be Team, and inherited 22% even after becoming KV.
    Keep Team (now nth-child(7)) by far the widest field. */
 .analyzer-ranking-table.general-ranking-mode {
@@ -3099,16 +3099,16 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
   text-overflow:ellipsis!important;
   padding-inline:3px!important;
 }
-/* POS / IN / KART / KV / NOTE ACTUELLE / NOTE / ÉQUIPE-PILOTE /
+/* POS / IN / KART / KV / PERF. LIVE / VELOCITY / ÉQUIPE-PILOTE /
    CHRONOS / TOURS / STANDS / DERNIER / MEILLEUR / T.MOYEN /
    ÉCART / PÉNA. / TPS. EN PISTE: exactly 100% */
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(1){width:3.5%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(2){width:2.4%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(3){width:4.5%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(4){width:4.8%!important}
-.analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(5){width:7.8%!important}
+.analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(5){width:5.2%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(6){width:5.2%!important}
-.analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(7){width:22%!important}
+.analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(7){width:24.6%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(8){width:6%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(9){width:4.3%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(10){width:4.8%!important}
@@ -3119,7 +3119,7 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(15){width:4%!important}
 .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(16){width:6.4%!important}
 .analyzer-ranking-table.general-ranking-mode .a-team{
-  width:22%!important;
+  width:24.6%!important;
   min-width:0!important;
   max-width:none!important;
   text-align:left!important;

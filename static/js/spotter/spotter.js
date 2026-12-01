@@ -2244,7 +2244,7 @@ function spotterKartTrackingPanel(){
  return `<section class="spotter-card" style="margin-bottom:12px"><div class="spotter-card-body"><details id="spotterKvRegistryDetails"><summary style="cursor:pointer;font-weight:800">SUIVI KARTS · REGISTRE KV (${items.length})</summary>
  <p class="spotter-intro">KV attribués automatiquement · notes calculées et enregistrées côté serveur.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="spotter-secondary" onclick="spotterStartKvCollection()">DÉMARRER LE SUIVI</button><button type="button" class="spotter-secondary" onclick="spotterStopKvCollection()">TERMINER LE SUIVI</button></div>
- <div style="overflow-x:auto"><table class="analyzer-kartiq-table"><thead><tr><th>KV</th><th>ÉQUIPE ACTUELLE</th><th>NOTE ACTUELLE</th><th>MEILLEURE NOTE</th><th>REGISTRE</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div style="overflow-x:auto"><table class="analyzer-kartiq-table"><thead><tr><th>KV</th><th>ÉQUIPE ACTUELLE</th><th>PERF. LIVE</th><th>VELOCITY</th><th>REGISTRE</th></tr></thead><tbody>${rows}</tbody></table></div>
  <p class="spotter-intro">* Note provisoire. La meilleure note est figée au niveau historique atteint pendant la course. Un transfert ambigu reste à confirmer.</p>
  </details></div></section>`;
 }

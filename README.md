@@ -1,3 +1,5 @@
+V7.2.1887 — Analyzer : colonnes PERF. LIVE et VELOCITY (5,2 % chacune), ÉQUIPE / PILOTE élargie à 24,6 %, libellés harmonisés dans les tableaux KARTS. Aucun changement de calcul des notes ni de collecte Apex.
+
 V7.2.1886 — Correction de largeur du classement Analyzer : KV compact (4,8 %), ÉQUIPE / PILOTE élargie (22 %), largeur stable des 16 colonnes et défilement horizontal uniquement sur écran étroit. Aucune modification du live Apex ni de la notation KV.
 
 V7.2.1886 — Amélioration Analyzer : deux notes KV dans le classement, temps en piste à la place du prévisionnel, carte Karts triée par meilleure note, 15 lignes visibles avec défilement. Calculs KV inchangés.
