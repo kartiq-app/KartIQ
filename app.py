@@ -3327,33 +3327,50 @@ def velocity_start_kv_tracking():
         # A historical virtual recorder may still reserve this circuit even
         # after V1877 disabled the engine. Clean only those obsolete workers.
         _retire_obsolete_vvce_recorders(manager,circuit)
-        scope=KartScoringScope(store).read(workspace,context)
-        run_id=scope['run_id']
-        active=_kv_bound_recorder(store,workspace,run_id,circuit)
-        if active:
-            return jsonify(ok=True,recording_id=active['id'],status='collecting',run_id=run_id,scored_count=_kv_server_scored_count(store,workspace,context))
-        with TEAM_DATA_LOCK:
-            course=deepcopy(_active_session_for_workspace(TEAM_DATA,workspace))
-        if course and course.get('status')=='active' and str(course.get('circuit_id'))==circuit and course.get('recorder_id'):
-            recording=store.get_recording(course['recorder_id'])
-            if recording and str(recording['id']) in {str(r['id']) for r in store.active_recordings()}:
-                _kv_bind_recorder(store,workspace,run_id,circuit,recording['id'])
-                return jsonify(ok=True,recording_id=recording['id'],status='session_recorder',run_id=run_id,scored_count=_kv_server_scored_count(store,workspace,context))
-        existing=[r for r in store.active_recordings() if str(r.get('circuit_id') or '')==circuit]
-        if existing:
-            # Never share a private Session/Lab recording across workspaces.
-            # Reuse an existing KV recorder only with exact workspace and run.
-            recording=next((r for r in existing if str(r.get('name') or '')==_kv_tracker_name(workspace,run_id)),None)
-            if not recording:
-                return jsonify(ok=False,error=('Un autre Recorder utilise déjà ce circuit. '
-                    'Les anciennes collectes VVCE ont été nettoyées, mais une collecte '
-                    'Session, Karts ou Lab distincte reste active. Arrêtez-la dans '
-                    'Velocity avant de relancer Karts ; aucune connexion Apex concurrente '
-                    'ni interruption forcée ne sera effectuée.')),409
-        else:
-            recording=manager.create(_kv_tracker_name(workspace,run_id),circuit, origin="kv_manual")
-        _kv_bind_recorder(store,workspace,run_id,circuit,recording['id'])
-        return jsonify(ok=True,recording_id=recording['id'],status='collecting',run_id=run_id,scored_count=_kv_server_scored_count(store,workspace,context))
+        # A binding is the single source of truth for an explicitly active KV
+        # analysis. All start/stop/rotation transitions are serialized by the
+        # existing RecorderStore lock, not by browser flags or Apex title.
+        with store._lock:
+            service=KartScoringScope(store)
+            scope=service.read(workspace,context)
+            run_id=scope['run_id']
+            active=_kv_bound_recorder(store,workspace,run_id,circuit)
+            if active:
+                return jsonify(ok=True,recording_id=active['id'],status='collecting',run_id=run_id,
+                               scored_count=_kv_server_scored_count(store,workspace,context))
+            # After an older version stopped its recorder without archiving
+            # its registry, the first explicit start must isolate those scores.
+            # Never rotate an already empty, newly created run.
+            if json.loads(scope['registry'].get('registry_json') or '{}'):
+                with TEAM_DATA_LOCK:
+                    known_session=deepcopy(_active_session_for_workspace(TEAM_DATA,workspace))
+                allowed_session=str((known_session or {}).get('recorder_id') or '') if known_session and known_session.get('status')=='active' and str(known_session.get('circuit_id'))==circuit else ''
+                other_active=[r for r in store.active_recordings() if str(r.get('circuit_id') or '')==circuit]
+                if other_active and not (allowed_session and any(str(r['id'])==allowed_session for r in other_active)):
+                    return jsonify(ok=False,error='Un Recorder utilise déjà ce circuit. Le registre existant a été conservé.'),409
+                selected, previous=service.rotate(workspace,context,expected_run_id=run_id)
+                if selected is None:
+                    return jsonify(ok=False,error='Suivi modifié sur un autre appareil'),409
+                run_id=selected['run_id']
+            with TEAM_DATA_LOCK:
+                course=deepcopy(_active_session_for_workspace(TEAM_DATA,workspace))
+            recording=None
+            if course and course.get('status')=='active' and str(course.get('circuit_id'))==circuit and course.get('recorder_id'):
+                candidate=store.get_recording(course['recorder_id'])
+                if candidate and str(candidate['id']) in {str(r['id']) for r in store.active_recordings()}:
+                    recording=candidate
+            if recording is None:
+                existing=[r for r in store.active_recordings() if str(r.get('circuit_id') or '')==circuit]
+                recording=next((r for r in existing if str(r.get('name') or '')==_kv_tracker_name(workspace,run_id)),None)
+                if recording is None and existing:
+                    return jsonify(ok=False,error=('Un autre Recorder utilise ce circuit. '
+                        'Terminez la collecte précédente avant de démarrer Karts.')),409
+                if recording is None:
+                    recording=manager.create(_kv_tracker_name(workspace,run_id),circuit,origin='kv_manual')
+            _kv_bind_recorder(store,workspace,run_id,circuit,recording['id'])
+            return jsonify(ok=True,recording_id=recording['id'],
+                           status='session_recorder' if course and str(course.get('recorder_id'))==str(recording['id']) else 'collecting',
+                           run_id=run_id,scored_count=0)
     except Exception as exc:
         app.logger.exception('Activation collecte KV')
         return jsonify(ok=False,error='Collecte des notes KV indisponible',detail=str(exc)),503
@@ -3365,13 +3382,32 @@ def velocity_stop_kv_tracking():
     try:
         workspace,context=_spotter_registry_run_context()
         store=_spotter_persistent_store()
-        scope=KartScoringScope(store).read(workspace,context)
-        active=_kv_bound_recorder(store,workspace,scope['run_id'],context['circuit_id'])
-        store._execute('DELETE FROM velocity_kv_recorder_bindings WHERE workspace_id=? AND run_id=?',
-            (workspace,scope['run_id']))
-        dedicated=_kv_active_recorder(store,workspace,scope['run_id'])
-        if dedicated:_get_recorder_manager().stop(dedicated['id'])
-        return jsonify(ok=True,stopped=bool(active))
+        # A completed analysis is immutable. A new empty run is installed
+        # immediately so Spotter and Analyzer cannot display old scores as live.
+        # Session Course recorders are deliberately never stopped here.
+        dedicated=None
+        with store._lock:
+            service=KartScoringScope(store)
+            scope=service.read(workspace,context)
+            run_id=scope['run_id']
+            binding=store._execute(
+                'SELECT recording_id FROM velocity_kv_recorder_bindings WHERE workspace_id=? AND run_id=? AND circuit_id=?',
+                (workspace,run_id,context['circuit_id']),fetchone=True)
+            if not binding:
+                return jsonify(ok=True,stopped=False,run_id=run_id)
+            dedicated=_kv_active_recorder(store,workspace,run_id)
+            store._execute('DELETE FROM velocity_kv_recorder_bindings WHERE workspace_id=? AND run_id=?',
+                           (workspace,run_id))
+            selected,_=service.rotate(workspace,context,expected_run_id=run_id)
+            if selected is None:
+                return jsonify(ok=False,error='Suivi modifié sur un autre appareil'),409
+        if dedicated:
+            try:
+                _get_recorder_manager().stop(dedicated['id'])
+            except Exception:
+                app.logger.exception('Recorder KV : arrêt après archivage du registre')
+        return jsonify(ok=True,stopped=True,archived_run_id=run_id,run_id=selected['run_id'],
+                       registry={},registry_updated_at_ms=int(selected['registry'].get('updated_at_ms') or 0))
     except Exception as exc:
         app.logger.exception('Arrêt collecte KV')
         return jsonify(ok=False,error="Arrêt de la collecte KV impossible",detail=str(exc)),503
@@ -3389,15 +3425,16 @@ def get_spotter_registry():
             active_course=_active_session_for_workspace(TEAM_DATA,workspace)
         kv_recorder=_kv_active_recorder(_spotter_persistent_store(),workspace,setup['run_id'])
         bound_recorder=_kv_bound_recorder(_spotter_persistent_store(),workspace,setup['run_id'],context['circuit_id'])
-        has_source=bool(kv_recorder or bound_recorder or (active_course and active_course.get('recorder_id')))
+        has_source=bool(bound_recorder)
         num_server_scores=sum(1 for row in registry.values() if isinstance(row,dict)
            and (row.get('speed') or {}).get('source')=='server-recorder'
            and (row.get('speed') or {}).get('epoch')==setup['epoch'])
-        scoring_status=('waiting_for_kv' if not registry else
-           'tracking_not_active' if not has_source else
+        scoring_status=('tracking_not_active' if not has_source else
+           'waiting_for_kv' if not registry else
            'waiting_for_recorder_laps' if not num_server_scores else 'scoring')
         result.update(kart_mode=setup['mode'],kart_scoring_epoch=setup['epoch'],
                       kart_scoring_status=scoring_status,kart_scored_count=num_server_scores,
+                      kart_tracking_active=has_source,
                       workspace_id=workspace,
                       ok=True,registry=registry,
                       registry_updated_at_ms=int(run.get("updated_at_ms") or 0))
@@ -3425,7 +3462,11 @@ def update_spotter_registry():
         return jsonify(ok=False,error="Révision du registre KV absente"),400
     try:
         workspace,context=_spotter_registry_run_context()
-        runs=RegistryRuns(_spotter_persistent_store())
+        store=_spotter_persistent_store()
+        current=KartScoringScope(store).read(workspace,context)
+        if not _kv_bound_recorder(store,workspace,current['run_id'],context['circuit_id']):
+            return jsonify(ok=False,error='Suivi Karts inactif : démarrez le suivi avant de modifier le registre.'),409
+        runs=RegistryRuns(store)
         success,run=runs.save(workspace,str(body.get("run_id") or ""),clean,
                               base_updated_at_ms=base_updated_at_ms,**context)
         if not success:
@@ -3459,7 +3500,11 @@ def velocity_confirm_physical_kv_transfer():
         workspace,context=_spotter_registry_run_context()
         if not context.get('circuit_id'):
             return jsonify(ok=False,error="Sélectionnez un circuit"),400
-        runs=RegistryRuns(_spotter_persistent_store())
+        store=_spotter_persistent_store()
+        current=KartScoringScope(store).read(workspace,context)
+        if not _kv_bound_recorder(store,workspace,current['run_id'],context['circuit_id']):
+            return jsonify(ok=False,error='Suivi Karts inactif : transfert refusé.'),409
+        runs=RegistryRuns(store)
         ok,run,message=runs.confirm_transfer(workspace,str(body.get('run_id') or ''),
             body.get('kv'),body.get('team'),body.get('team_label'),
             base_updated_at_ms=revision,**context)
@@ -3479,8 +3524,14 @@ def seed_spotter_registry_live():
     body=request.get_json(silent=True) or {}
     try:
         workspace,context=_spotter_registry_run_context()
-        ok,run=RegistryRuns(_spotter_persistent_store()).seed_live(
-            workspace,str(body.get('run_id') or ''),body.get('teams') or [],**context)
+        store=_spotter_persistent_store()
+        with store._lock:
+            scope=KartScoringScope(store).read(workspace,context)
+            if str(body.get('run_id') or '') != scope['run_id'] or not _kv_bound_recorder(
+                    store,workspace,scope['run_id'],context['circuit_id']):
+                return jsonify(ok=False,error='Démarrez le Suivi Karts avant toute attribution KV.'),409
+            ok,run=RegistryRuns(store).seed_live(
+                workspace,str(body.get('run_id') or ''),body.get('teams') or [],**context)
         result=dict(ok=ok,registry=json.loads(run['registry_json']),
                     registry_updated_at_ms=int(run.get('updated_at_ms') or 0),
                     **_spotter_registry_response(run))

@@ -1,3 +1,5 @@
+V7.2.1891 — Suivi KV : unification du cycle Démarrer/Terminer avec archivage de chaque registre, nouvelle analyse vierge, calcul KV soumis à la liaison explicite du Recorder (y compris Session Course), transfert Spotter/Analyzer conservé. Aucune modification du moteur mathématique.
+
 V7.2.1890 — Velocity Lab : création de Recorder uniquement après action manuelle explicite, reprise des seules collectes encore actives, fin automatique après 30 s de fin de course observée et vérifiée pour les nouveaux Recorders Lab. Historique préservé ; Sessions Course et suivi KV inchangés.
 
 V7.2.1889 — KARTS Analyzer : défilement vertical tactile / trackpad, passage naturel au défilement de la page aux extrémités, en-tête fixe et position de défilement conservée pendant les rafraîchissements. 15 lignes visibles au maximum sur bureau, limite adaptée sur mobile ; aucune modification des notes KV ni du live Apex.

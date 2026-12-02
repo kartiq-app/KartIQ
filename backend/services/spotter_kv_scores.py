@@ -166,12 +166,19 @@ def apply_recorder_scores(store, recording_id, teams):
         if context['session_id'] or context['circuit_id'] != str(rec.get('circuit_id') or ''):
             return 0
     if not workspace:return 0
+    # The explicit KV binding is the sole authority for scoring. A running
+    # Session Course alone must never reactivate a terminated KV analysis.
+    binding=store._execute(
+        'SELECT run_id,circuit_id FROM velocity_kv_recorder_bindings WHERE workspace_id=? AND recording_id=?',
+        (workspace,str(recording_id)),fetchone=True)
+    if not binding:return 0
     # Only short SQL queries take the store lock. Potentially expensive lap
     # aggregation happens OUTSIDE the shared recorder-store lock, ensuring
     # Apex lap persistence is never blocked by evaluating the fleet.
     scope=KartScoringScope(store).read(workspace,context)
     # Kart fixed/Quick Change is OPTIONAL for scoring: it only affects identity moves.
     if dedicated_run_id and scope['run_id'] != dedicated_run_id:return 0
+    if str(binding['run_id']) != scope['run_id'] or str(binding['circuit_id']) != str(context['circuit_id']):return 0
     run=scope['registry']
     registry=json.loads(run.get('registry_json') or '{}')
     if not registry:return 0

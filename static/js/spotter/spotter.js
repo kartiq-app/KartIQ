@@ -2260,7 +2260,9 @@ async function spotterStopKvCollection(){
  try{
   const response=await fetch('/api/spotter-kv-tracking',{method:'DELETE'});
   const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Arrêt impossible');
-  window.alert('Collecte KV arrêtée. Historique conservé.');
+  await spotterPullRegistry({forceServer:true});
+  renderSpotterFoundation('live');
+  window.alert('Suivi KV terminé. Registre archivé ; le prochain démarrage repart sans anciennes notes.');
  }catch(error){window.alert(String(error?.message||error));}
 }
 async function spotterConfirmPhysicalKart(kv){

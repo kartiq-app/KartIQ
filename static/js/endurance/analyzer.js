@@ -1850,7 +1850,7 @@ async function analyzerFetchLiveKarts(){
  finally{analyzerKartsLoading=false;if(analyzerVelocityView==='karts')analyzerRenderLiveKarts()}
 }
 async function analyzerStopKartsCollection(){
- if(!window.confirm('Arrêter la collecte KV ? Les notes et historiques seront conservés.'))return;
+ if(!window.confirm('Terminer le suivi Karts et archiver ses notes ? Le prochain démarrage utilisera un nouveau registre vide.'))return;
  try{
   const response=await fetch('/api/spotter-kv-tracking',{method:'DELETE',cache:'no-store'});
   const payload=await response.json();

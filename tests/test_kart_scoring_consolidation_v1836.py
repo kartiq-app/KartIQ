@@ -43,6 +43,14 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
         store=store or self.store
         store.put_race_team_state({'sessions':[{'id':'S1','workspace_id':self.workspace,
                   'circuit_id':'RKO','name':'12H','status':'active','recorder_id':'REC-1'}]})
+        # V1891: only an explicit KV start permits scoring on the shared
+        # Session Course recorder; session creation alone is not consent.
+        scope=KartScoringScope(store).read(self.workspace,self.ctx)
+        store._execute("""INSERT INTO velocity_kv_recorder_bindings
+            (workspace_id,run_id,circuit_id,recording_id,updated_at_ms)
+            VALUES(?,?,?,?,?) ON CONFLICT(workspace_id) DO UPDATE SET
+            run_id=excluded.run_id,recording_id=excluded.recording_id""",
+            (self.workspace,scope['run_id'],'RKO','REC-1',1))
 
     def test_mode_epoch_survives_new_store_instance_and_redeployment(self):
         scope,reg,kv=self._seed()
@@ -61,6 +69,31 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
             self.workspace,self.ctx,expected_run_id=scope['run_id'])
         self.assertIsNone(unchanged)
         self.assertEqual(actual['epoch'],new['epoch'])
+
+    def test_session_recorder_never_scores_karts_without_explicit_binding(self):
+        scope,registry,kv=self._seed()
+        self._record()
+        at=int(registry[kv]['history'][0]['at'])
+        teams={17:{'laps':[{'received_at_ms':at+(i+1)*10000,'seconds':46.1,'lap':i+1} for i in range(10)]}}
+        # Session Course stays active, but the explicit KV switch is OFF.
+        self.store._execute('DELETE FROM velocity_kv_recorder_bindings WHERE workspace_id=?',(self.workspace,))
+        self.assertEqual(apply_recorder_scores(self.store,'REC-1',teams),0)
+        self.assertNotIn('speed',json.loads(RegistryRuns(self.store).current(self.workspace,**self.ctx)['registry_json'])[kv])
+
+    def test_stop_boundary_preserves_spotter_transfer_and_rejects_stale_run(self):
+        scope,registry,kv=self._seed()
+        self._record()
+        run=RegistryRuns(self.store).current(self.workspace,**self.ctx)
+        ok,confirmed,_=RegistryRuns(self.store).confirm_transfer(self.workspace,scope['run_id'],kv,'apex:18','Bravo',
+            base_updated_at_ms=run['updated_at_ms'],**self.ctx)
+        self.assertTrue(ok)
+        self.store._execute('DELETE FROM velocity_kv_recorder_bindings WHERE workspace_id=?',(self.workspace,))
+        fresh,old=KartScoringScope(self.store).rotate(self.workspace,self.ctx,expected_run_id=scope['run_id'])
+        self.assertNotEqual(fresh['run_id'],scope['run_id'])
+        self.assertEqual(json.loads(fresh['registry']['registry_json']),{})
+        archived=next(a for a in RegistryRuns(self.store).archives(self.workspace) if a['run_id']==scope['run_id'])
+        self.assertEqual(len(json.loads(archived['registry_json'])[kv]['history']),2)
+        self.assertFalse(RegistryRuns(self.store).save(self.workspace,scope['run_id'],registry)[0])
 
     def test_scoring_runs_without_browser_and_stops_after_session_end(self):
         scope,registry,kv=self._seed()
@@ -255,6 +288,10 @@ class NoSessionKVTest(unittest.TestCase):
         self.rec=self.store.create_recording(
             'KV_TRACK_V1851:TEAM-A:'+self.scope['run_id'],
             {'id':'actua-karting','name':'Actua','websocket_url':'wss://example.invalid/'})
+        self.store._execute("""INSERT INTO velocity_kv_recorder_bindings
+            (workspace_id,run_id,circuit_id,recording_id,updated_at_ms)
+            VALUES(?,?,?,?,?)""",
+            (self.workspace,self.scope['run_id'],self.ctx['circuit_id'],str(self.rec['id']),1))
         at=int(json.loads(self.run['registry_json'])[self.kv]['history'][0]['at'])
         self.laps=[{'received_at_ms':at+(i+1)*10000,'seconds':48.1,'lap':i+1} for i in range(12)]
     def tearDown(self):
@@ -304,3 +341,89 @@ class TwoCleanLapsTests(unittest.TestCase):
         self.assertEqual(_window([70., 400.]), (None, True))
         self.assertEqual(_window([20., 70.]), (None, True))
 
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("flask") is not None, "Flask absent dans cet environnement de test")
+class KVExplicitLifecycleRouteTest(unittest.TestCase):
+    """The real POST/DELETE routes must archive instead of reusing scores."""
+    def setUp(self):
+        import importlib
+        self.appmod=importlib.import_module('app')
+        self.temp=tempfile.TemporaryDirectory()
+        self.store=RecorderStore(Path(self.temp.name))
+        self.ws='KV-LIFECYCLE'
+        self.context={'circuit_id':'RKO','session_id':'','session_title':'COURSE'}
+        self.client=self.appmod.app.test_client()
+        self.patches=[
+            patch.object(self.appmod,'_spotter_registry_run_context',return_value=(self.ws,self.context)),
+            patch.object(self.appmod,'_spotter_persistent_store',return_value=self.store),
+            patch.object(self.appmod,'_retire_obsolete_vvce_recorders',return_value=None),
+            patch.object(self.appmod,'_active_session_for_workspace',return_value=None),
+        ]
+        for p in self.patches:p.start()
+        store=self.store
+        class DummyManager:
+            def __init__(self):self.store=store;self.stopped=[]
+            def create(self,name,circuit,origin='kv_manual'):
+                return store.create_recording(name,{'id':circuit,'name':'RKO','websocket_url':'wss://example.invalid/'})
+            def stop(self,rid):
+                self.stopped.append(str(rid));store.request_stop(rid)
+        self.manager=DummyManager()
+        self.manager_patch=patch.object(self.appmod,'_get_recorder_manager',return_value=self.manager)
+        self.manager_patch.start()
+
+    def tearDown(self):
+        self.manager_patch.stop()
+        for p in reversed(self.patches):p.stop()
+        self.temp.cleanup()
+
+    def test_start_stop_start_creates_empty_run_and_archives_spotter_transfers(self):
+        run=RegistryRuns(self.store).current(self.ws,**self.context)
+        # Simulate the notes accidentally left by a previous version.
+        self.store._execute('UPDATE velocity_spotter_registry_runs SET registry_json=? WHERE workspace_id=?',
+                            (json.dumps({'KV01':{'bestEver':{'score':100},'history':[]}}),self.ws))
+        first=self.client.post('/api/spotter-kv-tracking').get_json()
+        self.assertTrue(first['ok'],first)
+        self.assertNotEqual(run['run_id'],first['run_id'])
+        self.assertEqual(json.loads(RegistryRuns(self.store).current(self.ws,**self.context)['registry_json']),{})
+        self.assertEqual(len(RegistryRuns(self.store).archives(self.ws)),1)
+        seed=self.client.post('/api/spotter-registry/seed-live',json={
+            'run_id':first['run_id'],'teams':[{'key':'apex:1','label':'Alpha','kart':'7'}]})
+        self.assertEqual(seed.status_code,200)
+        live=seed.get_json()
+        kv=list(live['registry'])[0]
+        ok,transferred,message=RegistryRuns(self.store).confirm_transfer(self.ws,first['run_id'],kv,
+            'apex:2','Bravo',base_updated_at_ms=live['registry_updated_at_ms'],**self.context)
+        self.assertTrue(ok,message)
+        second=self.client.delete('/api/spotter-kv-tracking').get_json()
+        self.assertTrue(second['stopped'])
+        self.assertNotEqual(second['run_id'],first['run_id'])
+        self.assertEqual(json.loads(RegistryRuns(self.store).current(self.ws,**self.context)['registry_json']),{})
+        archive=next(a for a in RegistryRuns(self.store).archives(self.ws) if a['run_id']==first['run_id'])
+        self.assertEqual(len(json.loads(archive['registry_json'])[kv]['history']),2)
+        # Repeated stop must not destroy or rotate the fresh empty run.
+        repeat=self.client.delete('/api/spotter-kv-tracking').get_json()
+        self.assertFalse(repeat['stopped'])
+        self.assertEqual(repeat['run_id'],second['run_id'])
+        restarted=self.client.post('/api/spotter-kv-tracking').get_json()
+        self.assertTrue(restarted['ok'],restarted)
+        self.assertEqual(restarted['run_id'],second['run_id'])
+        self.assertEqual(json.loads(RegistryRuns(self.store).current(self.ws,**self.context)['registry_json']),{})
+        # Old browser cannot write assignments or scores into the new activity.
+        accepted,_=RegistryRuns(self.store).save(self.ws,first['run_id'],live['registry'],**self.context)
+        self.assertFalse(accepted)
+        self.assertIn(str(first['recording_id']),self.manager.stopped)
+
+    def test_scoring_and_seed_require_explicit_start(self):
+        run=RegistryRuns(self.store).current(self.ws,**self.context)
+        response=self.client.post('/api/spotter-registry/seed-live',json={
+            'run_id':run['run_id'],'teams':[{'key':'apex:1','label':'Alpha'}]})
+        self.assertEqual(response.status_code,409)
+        status=self.client.get('/api/spotter-registry').get_json()
+        self.assertFalse(status['kart_tracking_active'])
+        started=self.client.post('/api/spotter-kv-tracking').get_json()
+        self.assertTrue(started['ok'],started)
+        status=self.client.get('/api/spotter-registry').get_json()
+        self.assertTrue(status['kart_tracking_active'])
+        self.client.delete('/api/spotter-kv-tracking')
+        status=self.client.get('/api/spotter-registry').get_json()
+        self.assertFalse(status['kart_tracking_active'])

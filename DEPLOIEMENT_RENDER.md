@@ -178,3 +178,5 @@ Tests hors Render : `python tests/test_spotter_sql_v1808.py` et `node tests/test
 Tests locaux : `python -m unittest discover -s tests -p 'test_registry_isolation_v1811.py'` et `node tests/test_registry_client_scope_v1811.js`.
 
 V7.2.1890 : Velocity Lab nécessite un démarrage manuel explicite. Les collectes déjà actives se poursuivent après redéploiement et restent soumises au plafond de durée ; les nouveaux Recorder Lab se clôturent après une fin de course Apex vérifiée. Aucune suppression des historiques.
+
+V7.2.1891 : Terminer Karts archive le registre et crée une activité vide ; seuls les Recorders KV dédiés sont arrêtés. Les Session Course continuent, sans produire de notes KV tant que Karts n’est pas explicitement activé.

@@ -5,8 +5,8 @@ import json
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1890"
-APP_RELEASE_NAME = "LAB RECORDER DEMARRAGE MANUEL ET FIN DE COURSE"
+APP_VERSION = "7.2.1891"
+APP_RELEASE_NAME = "SUIVI KV CYCLE DE VIE ET REGISTRE SPOTTER"
 
 
 def _circuit_sort_key(circuit):
