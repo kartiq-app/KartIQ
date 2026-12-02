@@ -3338,39 +3338,49 @@ def velocity_start_kv_tracking():
             if active:
                 return jsonify(ok=True,recording_id=active['id'],status='collecting',run_id=run_id,
                                scored_count=_kv_server_scored_count(store,workspace,context))
-            # After an older version stopped its recorder without archiving
-            # its registry, the first explicit start must isolate those scores.
-            # Never rotate an already empty, newly created run.
+            # Resolve the source BEFORE archiving a legacy non-empty run.
+            # A user-started Lab Recorder already owns the Apex connection:
+            # attaching KV scoring to it must not create another recorder or
+            # stop Lab. Never attach to a foreign workspace's KV recorder.
+            with TEAM_DATA_LOCK:
+                course=deepcopy(_active_session_for_workspace(TEAM_DATA,workspace))
+            active_for_circuit=[r for r in store.active_recordings()
+                                if str(r.get('circuit_id') or '')==circuit]
+            session_id=(str(course.get('recorder_id') or '')
+                        if course and course.get('status')=='active'
+                        and str(course.get('circuit_id') or '')==circuit else '')
+            session_source=next((r for r in active_for_circuit
+                                 if str(r.get('id'))==session_id),None)
+            lab_source=next((r for r in active_for_circuit
+                             if str((r.get('metadata') or {}).get('launch_origin') or '')=='lab_manual'),None)
+            recording=session_source or lab_source
+            if recording is None and active_for_circuit:
+                # Preserve the exclusive-capture invariant for unrecognised
+                # or foreign KV jobs; do not silently steal their ownership.
+                return jsonify(ok=False,error=(
+                    'Une collecte inconnue utilise déjà ce circuit. '
+                    'Le Suivi Karts ne peut pas s’y rattacher automatiquement.')),409
+            if recording is not None:
+                other_binding=store._execute(
+                    'SELECT workspace_id,run_id FROM velocity_kv_recorder_bindings WHERE recording_id=?',
+                    (str(recording['id']),),fetchone=True)
+                if other_binding and str(other_binding.get('workspace_id'))!=workspace:
+                    return jsonify(ok=False,error='Ce Recorder est déjà lié au suivi KV d’un autre espace.'),409
+            # V1891 legacy case: an inactive, non-empty registry is archived
+            # when the user explicitly starts a fresh analysis. The source
+            # choice must not affect that rotation.
             if json.loads(scope['registry'].get('registry_json') or '{}'):
-                with TEAM_DATA_LOCK:
-                    known_session=deepcopy(_active_session_for_workspace(TEAM_DATA,workspace))
-                allowed_session=str((known_session or {}).get('recorder_id') or '') if known_session and known_session.get('status')=='active' and str(known_session.get('circuit_id'))==circuit else ''
-                other_active=[r for r in store.active_recordings() if str(r.get('circuit_id') or '')==circuit]
-                if other_active and not (allowed_session and any(str(r['id'])==allowed_session for r in other_active)):
-                    return jsonify(ok=False,error='Un Recorder utilise déjà ce circuit. Le registre existant a été conservé.'),409
                 selected, previous=service.rotate(workspace,context,expected_run_id=run_id)
                 if selected is None:
                     return jsonify(ok=False,error='Suivi modifié sur un autre appareil'),409
                 run_id=selected['run_id']
-            with TEAM_DATA_LOCK:
-                course=deepcopy(_active_session_for_workspace(TEAM_DATA,workspace))
-            recording=None
-            if course and course.get('status')=='active' and str(course.get('circuit_id'))==circuit and course.get('recorder_id'):
-                candidate=store.get_recording(course['recorder_id'])
-                if candidate and str(candidate['id']) in {str(r['id']) for r in store.active_recordings()}:
-                    recording=candidate
             if recording is None:
-                existing=[r for r in store.active_recordings() if str(r.get('circuit_id') or '')==circuit]
-                recording=next((r for r in existing if str(r.get('name') or '')==_kv_tracker_name(workspace,run_id)),None)
-                if recording is None and existing:
-                    return jsonify(ok=False,error=('Un autre Recorder utilise ce circuit. '
-                        'Terminez la collecte précédente avant de démarrer Karts.')),409
-                if recording is None:
-                    recording=manager.create(_kv_tracker_name(workspace,run_id),circuit,origin='kv_manual')
+                recording=manager.create(_kv_tracker_name(workspace,run_id),circuit,origin='kv_manual')
             _kv_bind_recorder(store,workspace,run_id,circuit,recording['id'])
+            source_kind=('session_recorder' if session_source else
+                         'lab_recorder' if lab_source else 'collecting')
             return jsonify(ok=True,recording_id=recording['id'],
-                           status='session_recorder' if course and str(course.get('recorder_id'))==str(recording['id']) else 'collecting',
-                           run_id=run_id,scored_count=0)
+                           status=source_kind,run_id=run_id,scored_count=0)
     except Exception as exc:
         app.logger.exception('Activation collecte KV')
         return jsonify(ok=False,error='Collecte des notes KV indisponible',detail=str(exc)),503

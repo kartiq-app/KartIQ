@@ -1,3 +1,5 @@
+V7.2.1892 — Suivi Karts partage le Recorder Lab ou Session Course déjà actif sur le même circuit sans ouvrir un deuxième flux Apex ; activation explicite de la notation KV, liaison SQL au run courant, arrêt Karts sans arrêter Lab, conservation du registre Spotter et rotation vierge des anciens runs. Refus de rattacher une collecte inconnue ou liée à un autre espace. Moteur de notation inchangé.
+
 V7.2.1891 — Suivi KV : unification du cycle Démarrer/Terminer avec archivage de chaque registre, nouvelle analyse vierge, calcul KV soumis à la liaison explicite du Recorder (y compris Session Course), transfert Spotter/Analyzer conservé. Aucune modification du moteur mathématique.
 
 V7.2.1890 — Velocity Lab : création de Recorder uniquement après action manuelle explicite, reprise des seules collectes encore actives, fin automatique après 30 s de fin de course observée et vérifiée pour les nouveaux Recorders Lab. Historique préservé ; Sessions Course et suivi KV inchangés.
