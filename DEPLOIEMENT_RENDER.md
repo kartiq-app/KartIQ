@@ -176,3 +176,5 @@ Tests hors Render : `python tests/test_spotter_sql_v1808.py` et `node tests/test
 8. Important : si le Quick Change ou les affectations physiques ont été conservés d'une course antérieure, **les revalider/reconfigurer séparément** ; l'isolation des historiques ne garantit pas la justesse d'une identité physique réutilisée.
 
 Tests locaux : `python -m unittest discover -s tests -p 'test_registry_isolation_v1811.py'` et `node tests/test_registry_client_scope_v1811.js`.
+
+V7.2.1890 : Velocity Lab nécessite un démarrage manuel explicite. Les collectes déjà actives se poursuivent après redéploiement et restent soumises au plafond de durée ; les nouveaux Recorder Lab se clôturent après une fin de course Apex vérifiée. Aucune suppression des historiques.

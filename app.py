@@ -2425,7 +2425,7 @@ def create_race_session():
             manager = _get_recorder_manager()
             if os.environ.get("RENDER") == "true" and not manager.store.persistent:
                 return jsonify(ok=False, error="DATABASE_URL PostgreSQL obligatoire sur Render pour conserver tous les scores après une fermeture ou un redémarrage."), 503
-            recording = manager.create(f"{VELOCITY_SESSION_RECORDER_PREFIX}{sid}", circuit_id)
+            recording = manager.create(f"{VELOCITY_SESSION_RECORDER_PREFIX}{sid}", circuit_id, origin="session_manual")
         except Exception as exc:
             return jsonify(ok=False, error=f"Session non démarrée : Recorder indisponible ({exc}). Aucun calcul de fond lancé."), 503
         session["recorder_id"] = recording["id"]
@@ -2996,6 +2996,10 @@ def lab_recorder_create():
     body = request.get_json(force=True, silent=True) or {}
     circuit_id = str(body.get("circuit_id") or "").strip()
     name = str(body.get("name") or "").strip()
+    # A passive Lab view, page reload or circuit selection cannot start an
+    # autonomous server recorder; the UI has to request manual creation.
+    if body.get("manual_start") is not True:
+        return jsonify(ok=False, error="Démarrage manuel requis depuis Velocity Lab."), 400
     if not circuit_id:
         return jsonify(ok=False, error="Sélectionnez un circuit Apex."), 400
     # Autonomous one-shot Lab Recorder, mutually exclusive with race-session collector.
@@ -3008,7 +3012,7 @@ def lab_recorder_create():
             active = _active_session_for_workspace(TEAM_DATA, _current_workspace_id())
         if active and active.get("status") == "active" and str(active.get("circuit_id") or "") == circuit_id:
             return jsonify(ok=False, error="Le Recorder de cette Session Course fonctionne déjà ; utilisez son export."), 409
-        recording = manager.create(name or "Velocity Lab", circuit_id)
+        recording = manager.create(name or "Velocity Lab", circuit_id, origin="lab_manual")
         return jsonify(ok=True, recording=recording), 201
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 409
@@ -3347,7 +3351,7 @@ def velocity_start_kv_tracking():
                     'Velocity avant de relancer Karts ; aucune connexion Apex concurrente '
                     'ni interruption forcée ne sera effectuée.')),409
         else:
-            recording=manager.create(_kv_tracker_name(workspace,run_id),circuit)
+            recording=manager.create(_kv_tracker_name(workspace,run_id),circuit, origin="kv_manual")
         _kv_bind_recorder(store,workspace,run_id,circuit,recording['id'])
         return jsonify(ok=True,recording_id=recording['id'],status='collecting',run_id=run_id,scored_count=_kv_server_scored_count(store,workspace,context))
     except Exception as exc:

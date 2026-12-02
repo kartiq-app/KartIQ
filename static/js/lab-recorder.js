@@ -98,7 +98,7 @@ async function startVelocityRecorder(){
  if(!circuitId)return feedback('Sélectionnez un circuit Apex.',true);
  setStartBusy(true);feedback('Création du Recorder sur Render…');
  try{
-  const response=await fetch('/api/lab/recorders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,circuit_id:circuitId})}),data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'Impossible de démarrer le Recorder');
+  const response=await fetch('/api/lab/recorders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,circuit_id:circuitId,manual_start:true})}),data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'Impossible de démarrer le Recorder');
   const input=document.getElementById('velocityRecorderName');if(input)input.value='';feedback('Recorder démarré. Render reste connecté même si Velocity est fermé.');await loadVelocityRecorder(true);
  }catch(error){feedback(error.message||String(error),true)}finally{setStartBusy(false)}
 }

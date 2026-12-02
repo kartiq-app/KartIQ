@@ -597,7 +597,7 @@ class RecorderStore:
             "label": "Render Postgres" if self.persistent else "SQLite local (non persistant sur Render)",
         }
 
-    def create_recording(self, name: str, circuit: dict[str, Any]) -> dict[str, Any]:
+    def create_recording(self, name: str, circuit: dict[str, Any], *, origin: str = "legacy") -> dict[str, Any]:
         now = _now_ms()
         rid = uuid.uuid4().hex[:16]
         clean_name = (str(name or "").strip() or f"Enregistrement {circuit.get('name') or circuit.get('id')}")[:120]
@@ -607,7 +607,7 @@ class RecorderStore:
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
             (rid, clean_name, circuit.get("id"), circuit.get("name") or circuit.get("id"), circuit.get("websocket_url") or "",
              circuit.get("live_url") or "", circuit.get("session_request") or "", "starting", now, now,
-             _safe_json({"version": 1, "score_engine": "velocity-v2-recorder"}), "recording"),
+             _safe_json({"version": 1, "score_engine": "velocity-v2-recorder", "launch_origin": origin}), "recording"),
         )
         return self.get_recording(rid)
 
@@ -1581,6 +1581,12 @@ class DataRecorderWorker:
         self.backfill_thread = None
         self.backfill_wakeup = threading.Event()
         self.metadata = dict(recording.get("metadata") or {})
+        # An explicitly launched Lab Recorder may close after a verified finish.
+        # No implicit Lab start is ever triggered by viewing a circuit.
+        self._lab_manual = self.metadata.get("launch_origin") == "lab_manual"
+        self._saw_active_race = False
+        self._all_finished_since_ms = None
+        self._auto_finish_requested = False
         self.backfill_full_rows = {int(x) for x in (self.metadata.get("backfill_full_rows") or []) if str(x).isdigit()}
         self.backfill_total_laps = int(self.metadata.get("backfill_laps") or 0)
         self.backfill_total_pits = int(self.metadata.get("backfill_pits") or 0)
@@ -1657,9 +1663,47 @@ class DataRecorderWorker:
         except Exception:
             pass
 
+    def _observe_lab_finish(self, drivers: list[dict[str, Any]], at_ms: int):
+        """Candidate only: do not end a race on a single flag or a stale grid.
+
+        The worker must first observe live racing, then a completed grid.
+        A brief partial Apex update resets the candidate rather than stopping.
+        """
+        if not self._lab_manual:
+            return
+        participating = [d for d in drivers if int(d.get("laps") or 0) > 0]
+        if any(str(d.get("status") or "").lower() in ("track", "pit") for d in participating):
+            self._saw_active_race = True
+        if (self._saw_active_race and len(participating) >= 2 and
+            len(participating) == len(drivers) and
+            all(str(d.get("status") or "").lower() == "finished" for d in participating)):
+            if self._all_finished_since_ms is None:
+                self._all_finished_since_ms = at_ms
+        else:
+            self._all_finished_since_ms = None
+
+    def _check_lab_finish(self):
+        if (not self._lab_manual or self._auto_finish_requested or
+            self._all_finished_since_ms is None or
+            _now_ms() - self._all_finished_since_ms < 30_000):
+            return
+        # First commit STOP to persistent storage. The supervisor must never
+        # resume this recorder on another Render worker after a restart.
+        self._auto_finish_requested = True
+        self.store.request_stop(self.id)
+        self.stop_event.set()
+        self.backfill_wakeup.set()
+        self.score_event.set()
+        try:
+            if self.ws:
+                self.ws.close()
+        except Exception:
+            pass
+
     def _lease_loop(self):
         """Heartbeat Postgres : un seul processus Render peut posséder le REC."""
         while not self.stop_event.is_set():
+            self._check_lab_finish()
             if not self.store.renew_lease(self.id, self.owner_id, lease_ms=10_000):
                 self.stop_event.set()
                 self.backfill_wakeup.set()
@@ -1754,6 +1798,7 @@ class DataRecorderWorker:
             self.counters["frames"] += 1
         result = self.runtime.process(frame)
         state = result["state"]
+        self._observe_lab_finish(state.get("drivers") or [], at)
         for event in result.get("events") or []:
             self.store.append_event(self.id, at, event)
         with self.data_lock:
@@ -2175,7 +2220,7 @@ class RecorderManager:
     def _circuit(self, circuit_id: str) -> dict[str, Any] | None:
         return next((c for c in self.load_circuits() if str(c.get("id")) == str(circuit_id)), None)
 
-    def create(self, name: str, circuit_id: str) -> dict[str, Any]:
+    def create(self, name: str, circuit_id: str, *, origin: str = "legacy") -> dict[str, Any]:
         circuit = self._circuit(circuit_id)
         if not circuit:
             raise ValueError("Circuit inconnu")
@@ -2185,7 +2230,7 @@ class RecorderManager:
             raise ValueError("Render Postgres n'est pas configuré : ajoutez DATABASE_URL avant de lancer un enregistrement longue durée.")
         if any(str(item.get("circuit_id") or "") == str(circuit_id) for item in self.store.active_recordings()):
             raise ValueError("Un Recorder est déjà actif sur ce circuit Apex.")
-        recording = self.store.create_recording(name, circuit)
+        recording = self.store.create_recording(name, circuit, origin=origin)
         with self._lock:
             # Le superviseur peut avoir vu la ligne entre l'INSERT et ce lock.
             if recording["id"] in self.workers:
