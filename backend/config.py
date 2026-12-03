@@ -5,7 +5,7 @@ import json
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1893"
+APP_VERSION = "7.2.1894"
 APP_RELEASE_NAME = "SUIVI KV MULTI-CIRCUITS ET REPRISE SERVEUR"
 
 

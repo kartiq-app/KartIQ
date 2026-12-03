@@ -1,3 +1,10 @@
+## V7.2.1894 — Santé du suivi KV (3 décembre 2026)
+
+- Bouton Analyzer KARTS vert « ANALYSE EN COURS » uniquement lorsque le serveur confirme un Recorder actif recevant des messages Apex récents.
+- Affichage DÉMARRAGE, ANALYSE INTERROMPUE, et état d’attente de nouveaux tours.
+- Le GET existant du registre expose la santé de la collecte, sans créer de Recorder.
+- Le retour sur un circuit rétablit l’état serveur automatiquement. Aucun changement de formule KV ni du live Apex.
+
 V7.2.1893 — Suivi Karts multi-circuits : consultation d'un autre circuit sans rotation du registre, clé SQL KV isolée par circuit et espace, migration non destructive du suivi V1892 en cours, conservation des liaisons Recorder pour continuer les notes en arrière-plan. Spotter et Analyzer envoient le circuit explicitement, même après navigation A→B→A. Démarrer contacte toujours le serveur ; aucun court-circuit local silencieux. Le calcul PERF. LIVE / VELOCITY et les transferts Spotter ne sont pas modifiés.
 
 V7.2.1892 — Suivi Karts partage le Recorder Lab ou Session Course déjà actif sur le même circuit sans ouvrir un deuxième flux Apex ; activation explicite de la notation KV, liaison SQL au run courant, arrêt Karts sans arrêter Lab, conservation du registre Spotter et rotation vierge des anciens runs. Refus de rattacher une collecte inconnue ou liée à un autre espace. Moteur de notation inchangé.

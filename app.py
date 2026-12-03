@@ -3434,6 +3434,30 @@ def velocity_stop_kv_tracking():
         return jsonify(ok=False,error="Arrêt de la collecte KV impossible",detail=str(exc)),503
 
 
+def _kv_tracking_health(recording, now_ms=None):
+    """Classify live KV worker state without writing data or touching Apex.
+
+    'active' requires a worker recording and recent frames. An old binding
+    cannot turn the Analyzer button green merely because it still exists.
+    """
+    if not recording:
+        return {'state':'inactive','message':'Aucun suivi actif', 'last_message_at_ms':0}
+    now_ms=int(now_ms if now_ms is not None else time.time()*1000)
+    last=int(recording.get('last_message_at_ms') or 0)
+    desired=str(recording.get('desired_status') or '').lower()
+    runtime=str(recording.get('runtime_status') or recording.get('status') or '').lower()
+    base={'last_message_at_ms':last}
+    if desired!='recording' or runtime in ('stopped','finished','error','failed'):
+        return dict(base,state='interrupted',message='Recorder arrêté ou indisponible')
+    if runtime in ('starting','waiting') or not last:
+        return dict(base,state='starting',message='Connexion au flux Apex en cours')
+    if runtime!='recording':
+        return dict(base,state='interrupted',message='Recorder en reconnexion')
+    if now_ms-last>20000:
+        return dict(base,state='interrupted',message='Aucune donnée Apex récente (plus de 20 s)')
+    return dict(base,state='active',message='Flux Apex reçu · analyse KV active')
+
+
 @app.get("/api/spotter-registry")
 def get_spotter_registry():
     try:
@@ -3453,9 +3477,15 @@ def get_spotter_registry():
         scoring_status=('tracking_not_active' if not has_source else
            'waiting_for_kv' if not registry else
            'waiting_for_recorder_laps' if not num_server_scores else 'scoring')
+        # Read-only health of the ACTUALLY bound recorder. A binding alone is
+        # insufficient to promise a running analysis after a worker failure.
+        recorder_health = _kv_tracking_health(bound_recorder)
         result.update(kart_mode=setup['mode'],kart_scoring_epoch=setup['epoch'],
                       kart_scoring_status=scoring_status,kart_scored_count=num_server_scores,
                       kart_tracking_active=has_source,
+                      kart_tracking_health=recorder_health['state'],
+                      kart_tracking_health_message=recorder_health['message'],
+                      kart_tracking_last_message_at_ms=recorder_health['last_message_at_ms'],
                       workspace_id=_current_workspace_id(),
                       ok=True,registry=registry,
                       registry_updated_at_ms=int(run.get("updated_at_ms") or 0))

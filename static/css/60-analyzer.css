@@ -3209,3 +3209,10 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-strategy-column .analyzer-kartiq-wrap:has(.analyzer-karts-ranking-list) {
   overscroll-behavior-y: auto!important;
 }
+
+/* V7.2.1894 — server-confirmed KV tracking health, never click-only green */
+.analyzer-karts-actions .analyzer-karts-start.is-active{background:#0e6647;border-color:#24be80;color:#f2fff9;box-shadow:0 0 0 1px rgba(36,190,128,.15)}
+.analyzer-karts-actions .analyzer-karts-start.is-interrupted{background:#4b2228;border-color:#c96a71;color:#fff4f3}
+.analyzer-karts-actions .analyzer-karts-start.is-starting{background:#373323;border-color:#c8a952;color:#fff5d0;cursor:progress}
+.analyzer-karts-actions button:disabled{opacity:.55;cursor:not-allowed}
+.analyzer-karts-health-message{font-size:10px;color:#a6bad1;padding:0 12px 10px;line-height:1.35}

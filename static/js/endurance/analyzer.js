@@ -1819,6 +1819,7 @@ async function analyzerActivateKartsCollection(){
  if(!circuit||analyzerKartsActivationRunning)return;
  // Always ask the server: a local activation flag cannot prove the run is active.
  analyzerKartsActivationRunning=true;
+ analyzerRenderLiveKarts();
  try{
   const response=await fetch('/api/spotter-kv-tracking',{method:'POST',headers:analyzerKvHeaders(true),body:'{}',cache:'no-store'});
   const payload=await response.json();
@@ -1846,8 +1847,8 @@ async function analyzerFetchLiveKarts(){
   const data=await response.json();
   if(!data?.ok)throw Error(data?.error||'Registre KV indisponible');
   if(String(data.circuit_id||'')!==String(analyzerSessionCircuit()||''))return;
-  analyzerKartsSnapshot=data;if(!analyzerKartsActivationRunning&&!analyzerKartsLastError)analyzerKartsLastError='';
- }catch(error){analyzerKartsLastError=String(error?.message||error)}
+  analyzerKartsSnapshot=data;if(data.kart_tracking_health==='active')analyzerKartsLastError='';
+ }catch(error){analyzerKartsLastError=String(error?.message||error);analyzerKartsSnapshot=null;}
  finally{analyzerKartsLoading=false;if(analyzerVelocityView==='karts')analyzerRenderLiveKarts()}
 }
 async function analyzerStopKartsCollection(){
@@ -1904,7 +1905,15 @@ function analyzerRenderLiveKarts(){
  }).sort((a,b)=>(b.best??-1)-(a.best??-1)||(b.current??-1)-(a.current??-1)||a.kv.localeCompare(b.kv,'fr',{numeric:true}));
  const scoringMessage={scoring:'Notes calculées côté serveur',tracking_not_active:'Suivi arrêté : notes historiques conservées',waiting_for_recorder_laps:'En attente de nouveaux tours exploitables',waiting_for_kv:'Aucun KV enregistré'};
  const status=snapshot?`${rows.length} KV · ${scoringMessage[snapshot.kart_scoring_status]||'Suivi KV en attente'}${analyzerKartsLastError?' · Connexion : '+analyzerEscape(analyzerKartsLastError):''}`:analyzerKartsLastError?analyzerEscape(analyzerKartsLastError):'Connexion au registre KV…';
- const actionButtons=`<div class="analyzer-karts-actions"><button type="button" onclick="analyzerActivateKartsCollection()">DÉMARRER LE SUIVI</button><button type="button" onclick="analyzerStopKartsCollection()">TERMINER LE SUIVI</button></div>`;
+ const health=analyzerKartsLastError?'interrupted':snapshot?String(snapshot.kart_tracking_health||'inactive'):'inactive';
+ const active=health==='active';
+ const starting=analyzerKartsActivationRunning||health==='starting';
+ const label=starting?'DÉMARRAGE…':active?'ANALYSE EN COURS':health==='interrupted'?'ANALYSE INTERROMPUE':'DÉMARRER LE SUIVI';
+ const healthMessage=active?(snapshot?.kart_scoring_status==='waiting_for_recorder_laps'?'En attente de nouveaux tours exploitables':
+   snapshot?.kart_scoring_status==='waiting_for_kv'?'Flux Apex actif · en attente de KV':
+   'Analyse en cours · données Apex reçues'):
+   (snapshot?.kart_tracking_health_message||analyzerKartsLastError||'');
+ const actionButtons=`<div class="analyzer-karts-actions"><button type="button" class="analyzer-karts-start ${starting?'is-starting':active?'is-active':health==='interrupted'?'is-interrupted':''}" aria-label="${analyzerEscape(label)}" ${(active||starting)?'disabled':''} onclick="analyzerActivateKartsCollection()">${active?'✓ ':''}${label}</button><button type="button" onclick="analyzerStopKartsCollection()" ${health==='inactive'?'disabled':''}>TERMINER LE SUIVI</button></div>${healthMessage?`<div class="analyzer-karts-health-message">${analyzerEscape(healthMessage)}</div>`:''}`;
  const markup=`<div class="analyzer-karts-status">${status}</div>${actionButtons}${rows.length?`<div class="analyzer-karts-ranking-list"><table class="analyzer-kartiq-table analyzer-live-karts-table"><thead><tr><th>VELOCITY</th><th>PERF. LIVE</th><th>KART</th><th>KV</th><th>ÉQUIPE / PILOTE</th></tr></thead><tbody>${rows.map(item=>`<tr><td class="kartiq-score">${score(item.best)}${item.best!==null&&item.bestProvisional?'*':''}</td><td class="kartiq-score">${score(item.current)}${item.current!==null&&item.provisional?'*':''}</td><td>${analyzerEscape(String(item.kart))}</td><td class="kartiq-kart"><details><summary>${analyzerEscape(item.kv)}</summary>${item.history.map((h,i)=>`<div class="kv-history-entry">${i+1}. ${analyzerEscape(h.teamLabel||h.team||'—')} · ${h.score==null?'—':analyzerEscape(Number(h.score).toFixed(1))}${h.scoreProvisional?'*':''}</div>`).join('')}<button type="button" class="kv-transfer-action" onclick="event.stopPropagation();analyzerConfirmKartTransfer('${analyzerEscape(item.kv)}')">CORRIGER UN TRANSFERT</button></details></td><td class="kartiq-team" title="${analyzerEscape(item.team)}">${analyzerEscape(item.team)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="analyzer-empty">Aucun KV observé. Démarrez le suivi pendant un live Apex.</div>'}<div class="analyzer-karts-note">Classement par meilleure note historique décroissante (VELOCITY). PERF. LIVE évolue avec les tours. Cliquez sur un KV pour consulter ses affectations et corriger un transfert. * Note provisoire.</div>`;
  if(analyzerKartsLastMarkup===markup&&host.querySelector('.analyzer-karts-status'))return;
  const list=host.querySelector('.analyzer-karts-ranking-list');
