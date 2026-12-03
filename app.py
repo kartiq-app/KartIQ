@@ -3628,6 +3628,77 @@ def new_spotter_registry_course():
         return jsonify(ok=False,error="Nouvelle course impossible",detail=str(exc)),503
 
 
+# V7.2.1895 — Read-only KV archives for Velocity Lab. Never rotates a registry,
+# creates a Recorder, or changes the circuit currently being viewed.
+def _kv_lab_saved_runs():
+    store = _spotter_persistent_store()
+    root_workspace = str(_current_workspace_id())
+    # Include legacy archives, and circuit-scoped registers introduced in V1893.
+    # Prefix test uses substr rather than LIKE so wildcard characters in ids
+    # cannot broaden the tenant scope.
+    prefix = root_workspace + ':circuit:'
+    args = (root_workspace, len(prefix), prefix)
+    archived = store._execute(
+        """SELECT *, 'archived' AS archive_kind FROM velocity_spotter_registry_archive
+        WHERE workspace_id=? OR substr(workspace_id,1,?)=?
+        ORDER BY archived_at_ms DESC""", args, fetchall=True) or []
+    current = store._execute(
+        """SELECT *, 'current' AS archive_kind FROM velocity_spotter_registry_runs
+        WHERE workspace_id=? OR substr(workspace_id,1,?)=?
+        ORDER BY started_at_ms DESC""", args, fetchall=True) or []
+    return archived + [r for r in current if r.get('registry_json') and
+                       r.get('registry_json') != '{}']
+
+
+def _kv_lab_run_summary(row):
+    try:
+        registry = json.loads(row.get('registry_json') or '{}')
+        if not isinstance(registry, dict): registry = {}
+    except (ValueError, TypeError): registry = {}
+    count = sum(1 for v in registry.values() if isinstance(v, dict))
+    scored = sum(1 for v in registry.values() if isinstance(v, dict) and
+                 isinstance(v.get('bestEver'), dict) and v['bestEver'].get('score') is not None)
+    return {'run_id': str(row.get('run_id') or ''),
+            'circuit_id': str(row.get('circuit_id') or ''),
+            'session_title': str(row.get('session_title') or ''),
+            'started_at_ms': int(row.get('started_at_ms') or 0),
+            'archived_at_ms': int(row.get('archived_at_ms') or 0),
+            'kind': row.get('archive_kind') or 'archived',
+            'kart_count': count, 'scored_count': scored}
+
+
+@app.get('/api/spotter-registry/archives')
+def kv_lab_list_archives():
+    try:
+        records = [_kv_lab_run_summary(r) for r in _kv_lab_saved_runs()]
+        records.sort(key=lambda r:r['archived_at_ms'] or r['started_at_ms'], reverse=True)
+        response = jsonify(ok=True, runs=records)
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+    except Exception:
+        app.logger.exception('Liste historiques KV')
+        return jsonify(ok=False,error='Historiques KV indisponibles'),503
+
+
+@app.get('/api/spotter-registry/archives/<run_id>')
+def kv_lab_archive_detail(run_id):
+    try:
+        # Never accept arbitrary database identifiers or workspace ids from the URL.
+        if not run_id or len(run_id)>128 or not all(c.isalnum() or c in '-_' for c in run_id):
+            return jsonify(ok=False,error='Identifiant d’archive invalide'),400
+        row = next((r for r in _kv_lab_saved_runs() if str(r.get('run_id')) == run_id), None)
+        if row is None:
+            return jsonify(ok=False,error='Analyse KV introuvable'),404
+        registry = json.loads(row.get('registry_json') or '{}')
+        if not isinstance(registry,dict): registry={}
+        response = jsonify(ok=True,run=_kv_lab_run_summary(row),registry=registry)
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+    except Exception:
+        app.logger.exception('Lecture historique KV')
+        return jsonify(ok=False,error='Lecture de l’historique KV indisponible'),503
+
+
 @app.get("/api/spotter-registry/archives/export")
 def spotter_registry_archives_export():
     """Archives are downloadable, never merged into a live kart registry."""

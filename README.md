@@ -1,3 +1,9 @@
+### V7.2.1895 — Historique KV dans Velocity Lab
+
+- Consultation en lecture seule des analyses KV par circuit et date.
+- Liste des registres archivés et registres courants enregistrés, classement VELOCITY et PERF. LIVE, historiques des affectations et Quick Changes.
+- Aucun Recorder Lab lancé par la consultation des archives, aucune rotation de registre.
+
 ### V7.2.1894 — État du Suivi Karts
 Le bouton Analyzer → KARTS interroge le registre serveur ; vert uniquement si le Recorder lié reçoit des messages Apex récents. L’absence de nouveaux tours laisse l’analyse en marche, mais affiche « En attente de nouveaux tours exploitables ». Un flux interrompu désactive le vert.
 

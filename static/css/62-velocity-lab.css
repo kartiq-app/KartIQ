@@ -142,11 +142,11 @@ body.velocity-lab-open{overflow:hidden!important}
   transform:scale(1.03);
 }
 
-/* Navigation des 3 modes — toujours dans le flux, jamais superposée au titre. */
+/* Navigation des 4 modes — toujours dans le flux, jamais superposée au titre. */
 .velocity-lab-mode-switch{
   position:relative!important;
   display:grid!important;
-  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
   gap:10px!important;
   width:100%;
   margin:14px 0 20px!important;
@@ -280,3 +280,16 @@ body.velocity-lab-open{overflow:hidden!important}
 .velocity-kart-speed-table .kart-speed-rating.orange{color:#ff7300}
 .velocity-kart-speed-table .kart-speed-rating.red{color:#ff6876}
 .velocity-kart-speed-table .kart-speed-rating.unknown{color:#a5b0c1}
+
+/* V7.2.1895 — Historical KV viewing, completely read-only. */
+.velocity-lab-kv-history .velocity-recorder-intro{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.velocity-kv-refresh{padding:10px 15px;border:1px solid #485568;border-radius:8px;color:#fff;background:#1a2532;font-size:11px;font-weight:800;cursor:pointer}
+.velocity-kv-history-status{margin:12px 0;color:#aab8ca;font-size:12px}.velocity-kv-history-status.error{color:#ff8585}
+.velocity-kv-history-layout{display:grid;grid-template-columns:minmax(260px,.75fr) minmax(0,1.5fr);gap:12px;align-items:start}
+.velocity-kv-history-list,.velocity-kv-history-detail{max-height:70vh;overflow-y:auto;overscroll-behavior:auto}
+.velocity-kv-history-item{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;text-align:left;background:#10161f;color:#e9edf5;padding:13px;border:0;border-bottom:1px solid #2d3742;cursor:pointer}
+.velocity-kv-history-item:hover,.velocity-kv-history-item:focus-visible{background:#202b39;outline:1px solid #64748b}
+.velocity-kv-history-item b{font-size:13px}.velocity-kv-history-item small,.velocity-kv-history-item span{font-size:11px;color:#a6b2c2}
+.velocity-kv-history-detail .velocity-lab-table{width:100%;font-size:11px}.velocity-kv-history-selection{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px;color:#fff}.velocity-kv-history-selection small{color:#a7b3c3}
+.velocity-kv-history-table-wrap{overflow-x:auto}.velocity-kv-history-table-wrap th{white-space:nowrap}.velocity-kv-history-detail-row td{padding:0 12px 10px!important;background:#101720}.velocity-kv-history-detail-row summary{cursor:pointer;color:#a6c2dc;font-size:11px;padding:8px 0}.velocity-kv-history-assignment{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-top:1px solid #2e3742;color:#dce5ef}
+@media(max-width:850px){.velocity-kv-history-layout{grid-template-columns:1fr}.velocity-lab-kv-history .velocity-recorder-intro{align-items:flex-start;flex-direction:column}.velocity-kv-history-list,.velocity-kv-history-detail{max-height:50vh}}

@@ -2069,14 +2069,16 @@ let velocityLabSprintLoading=false;
 let velocityLabSprintAnalysis=null;
 
 function setVelocityLabMode(mode){
- velocityLabMode=mode==='sprint'?'sprint':mode==='recorder'?'recorder':'official';
+ velocityLabMode=['sprint','recorder','kvhistory'].includes(mode)?mode:'official';
  document.getElementById('velocityLabOfficialTab')?.classList.toggle('active',velocityLabMode==='official');
  document.getElementById('velocityLabSprintTab')?.classList.toggle('active',velocityLabMode==='sprint');
  document.getElementById('velocityLabRecorderTab')?.classList.toggle('active',velocityLabMode==='recorder');
- const official=document.getElementById('velocityLabOfficialPanel'),sprint=document.getElementById('velocityLabSprintPanel'),recorder=document.getElementById('velocityLabRecorderPanel');
- if(official)official.hidden=velocityLabMode!=='official';if(sprint)sprint.hidden=velocityLabMode!=='sprint';if(recorder)recorder.hidden=velocityLabMode!=='recorder';
+ document.getElementById('velocityLabKvHistoryTab')?.classList.toggle('active',velocityLabMode==='kvhistory');
+ const official=document.getElementById('velocityLabOfficialPanel'),sprint=document.getElementById('velocityLabSprintPanel'),recorder=document.getElementById('velocityLabRecorderPanel'),kvhistory=document.getElementById('velocityLabKvHistoryPanel');
+ if(official)official.hidden=velocityLabMode!=='official';if(sprint)sprint.hidden=velocityLabMode!=='sprint';if(recorder)recorder.hidden=velocityLabMode!=='recorder';if(kvhistory)kvhistory.hidden=velocityLabMode!=='kvhistory';
  if(velocityLabMode==='official')analyzerRenderVelocityLab(true);
  else if(velocityLabMode==='recorder')window.loadVelocityRecorder?.(true);
+ else if(velocityLabMode==='kvhistory')void loadVelocityLabKvHistory();
  else if(!velocityLabSprintSessions.length)loadVelocityLabSprintSessions();
  else renderVelocityLabSprintSessions();
 }
@@ -5835,4 +5837,53 @@ async function velocityAssignMemberWorkspace(memberId){
   if(!response.ok||!result.ok)throw new Error(result.error||'Rattachement impossible');
   raceSessionFeedback(`${result.updated} appareil(s) rattaché(s) à l’espace ${result.workspace_id}. Actualiser le téléphone.`);
  }catch(error){raceSessionFeedback(error.message||String(error),true)}
+}
+
+// V7.2.1895 — Velocity Lab / historical KV registers, read only.
+let velocityKvHistoryLoadId=0;
+function velocityKvHistoryEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function velocityKvHistoryDate(ms){return ms?new Date(Number(ms)).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'—';}
+function velocityKvHistoryScore(n){return n==null||!Number.isFinite(Number(n))?'—':Number(n).toFixed(1);}
+function velocityKvHistoryScoreData(row){
+ const speed=row?.speed||{},ref=Number(speed.reference);
+ const current=speed.source==='server-recorder'&&speed.recent!=null&&Number.isFinite(ref)&&ref>0?
+  Math.round(Math.max(0,Math.min(100,100-1000*(Number(speed.recent)/ref-1)))*10)/10:null;
+ const best=row?.bestEver?.score;
+ return {best:best==null?null:Number(best),current};
+}
+function velocityKvHistoryStatus(message,error=false){
+ const el=document.getElementById('velocityLabKvHistoryStatus');if(!el)return;
+ el.textContent=message;el.classList.toggle('error',error);
+}
+async function loadVelocityLabKvHistory(){
+ const id=++velocityKvHistoryLoadId;
+ const list=document.getElementById('velocityLabKvHistoryList'),detail=document.getElementById('velocityLabKvHistoryDetail');
+ velocityKvHistoryStatus('Lecture des archives KV…');
+ if(list)list.innerHTML='<div class="analyzer-empty">Chargement…</div>';
+ try{
+  const r=await fetch('/api/spotter-registry/archives',{cache:'no-store'});
+  const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'Archives indisponibles');
+  if(id!==velocityKvHistoryLoadId)return;
+  const runs=Array.isArray(data.runs)?data.runs:[];
+  const count=document.getElementById('velocityLabKvHistoryCount');if(count)count.textContent=String(runs.length);
+  velocityKvHistoryStatus(`${runs.length} analyse(s) KV trouvée(s) · lecture seule`);
+  if(detail)detail.innerHTML='<div class="analyzer-empty">Sélectionnez une analyse pour afficher ses karts.</div>';
+  if(list)list.innerHTML=runs.length?runs.map((run,i)=>`<button class="velocity-kv-history-item" type="button" data-kv-run="${velocityKvHistoryEscape(run.run_id)}" onclick="loadVelocityLabKvRun('${velocityKvHistoryEscape(run.run_id)}')"><b>${velocityKvHistoryEscape(run.session_title||run.circuit_id||'Circuit non identifié')}</b><small>${velocityKvHistoryEscape(run.circuit_id||'Circuit inconnu')} · ${velocityKvHistoryDate(run.started_at_ms)} · ${run.kind==='current'?'Registre courant':'Terminé'}</small><span>${Number(run.kart_count)||0} KV · ${Number(run.scored_count)||0} note(s) enregistrée(s)</span></button>`).join(''):'<div class="analyzer-empty">Aucune analyse KV enregistrée.</div>';
+ }catch(err){if(id!==velocityKvHistoryLoadId)return;velocityKvHistoryStatus(String(err.message||err),true);if(list)list.innerHTML='<div class="analyzer-empty">Lecture impossible. Réessayez avec ACTUALISER.</div>';}
+}
+async function loadVelocityLabKvRun(runId){
+ const id=++velocityKvHistoryLoadId;
+ const host=document.getElementById('velocityLabKvHistoryDetail');
+ if(host)host.innerHTML='<div class="analyzer-empty">Chargement du registre…</div>';
+ try{
+  const r=await fetch('/api/spotter-registry/archives/'+encodeURIComponent(runId),{cache:'no-store'});
+  const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'Registre introuvable');
+  if(id!==velocityKvHistoryLoadId)return;
+  const rows=Object.entries(data.registry||{}).filter(([,v])=>v&&typeof v==='object'&&v.trace!=='superseded').map(([kv,v])=>{
+   const scores=velocityKvHistoryScoreData(v),history=Array.isArray(v.history)?v.history:[];
+   return {kv,...scores,kart:v.autoApex||'—',team:history.at(-1)?.teamLabel||history.at(-1)?.team||'—',history};
+  }).sort((a,b)=>(b.best??-1)-(a.best??-1)||(b.current??-1)-(a.current??-1)||a.kv.localeCompare(b.kv,'fr',{numeric:true}));
+  const title=velocityKvHistoryEscape(data.run?.session_title||data.run?.circuit_id||'Suivi KV');
+  if(host)host.innerHTML=`<div class="velocity-kv-history-selection"><strong>${title}</strong><small>${velocityKvHistoryDate(data.run?.started_at_ms)} · ${rows.length} KV · lecture seule</small></div><div class="velocity-kv-history-table-wrap"><table class="velocity-lab-table"><thead><tr><th>RANG</th><th>VELOCITY</th><th>PERF. LIVE</th><th>KART</th><th>KV</th><th>ÉQUIPE / PILOTE</th></tr></thead><tbody>${rows.map((row,i)=>`<tr><td>${i+1}</td><td><b>${velocityKvHistoryScore(row.best)}</b></td><td>${velocityKvHistoryScore(row.current)}</td><td>${velocityKvHistoryEscape(row.kart)}</td><td>${velocityKvHistoryEscape(row.kv)}</td><td>${velocityKvHistoryEscape(row.team)}</td></tr><tr class="velocity-kv-history-detail-row"><td colspan="6"><details><summary>Registre ${velocityKvHistoryEscape(row.kv)} — ${row.history.length} affectation(s)</summary>${row.history.length?row.history.map((h,n)=>`<div class="velocity-kv-history-assignment"><span>${n+1}. ${velocityKvHistoryEscape(h.teamLabel||h.team||'—')}</span><b>${velocityKvHistoryScore(h.score)}${h.scoreProvisional?'*':''}</b></div>`).join(''):'<div class="analyzer-empty">Aucune affectation enregistrée.</div>'}</details></td></tr>`).join('')}</tbody></table></div>${rows.length?'':'<div class="analyzer-empty">Ce suivi ne contient aucun KV enregistré.</div>'}`;
+ }catch(err){if(id!==velocityKvHistoryLoadId)return;if(host)host.innerHTML=`<div class="analyzer-empty">${velocityKvHistoryEscape(err.message||err)}</div>`;}
 }

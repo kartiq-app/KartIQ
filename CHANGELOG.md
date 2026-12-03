@@ -1,3 +1,10 @@
+## V7.2.1895 — Historique KV Velocity Lab (3 décembre 2026)
+
+- Quatrième onglet HISTORIQUE KV dans Velocity Lab.
+- Routes GET de listing/détail en lecture seule, filtrées par espace de travail, toutes pistes confondues.
+- Consultation du classement des karts et du registre des affectations sans activer de collecte.
+- Version et cache PWA alignés.
+
 ## V7.2.1894 — Santé du suivi KV (3 décembre 2026)
 
 - Bouton Analyzer KARTS vert « ANALYSE EN COURS » uniquement lorsque le serveur confirme un Recorder actif recevant des messages Apex récents.
