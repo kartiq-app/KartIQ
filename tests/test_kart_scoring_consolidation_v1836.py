@@ -9,7 +9,7 @@ from unittest.mock import patch
 from data_recorder import RecorderStore
 from backend.services.kart_scoring_scope import KartScoringScope
 from backend.services.spotter_kv_scores import apply_recorder_scores, _evaluate, _window, _score
-from spotter_registry_scope import RegistryRuns
+from spotter_registry_scope import RegistryRuns, kv_scoped_workspace, kv_migrate_legacy_scope
 
 
 class ConsolidatedKartScoringTest(unittest.TestCase):
@@ -51,6 +51,27 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
             VALUES(?,?,?,?,?) ON CONFLICT(workspace_id) DO UPDATE SET
             run_id=excluded.run_id,recording_id=excluded.recording_id""",
             (self.workspace,scope['run_id'],'RKO','REC-1',1))
+
+    def test_v1893_legacy_run_migrates_with_binding_and_history(self):
+        legacy_scope=KartScoringScope(self.store).read(self.workspace,{'circuit_id':'RKO'})
+        run=legacy_scope['run_id']
+        ok,_=RegistryRuns(self.store).save(self.workspace,run,
+              {'KV01':{'bestEver':{'score':98.7},'history':[{'team':'OLD TEAM','at':1}]}},
+              circuit_id='RKO')
+        self.assertTrue(ok)
+        self.store._execute('INSERT INTO velocity_kv_recorder_bindings (workspace_id,run_id,circuit_id,recording_id,updated_at_ms) VALUES(?,?,?,?,?)',
+              (self.workspace,run,'RKO','REC-LEGACY',1))
+        scoped=kv_migrate_legacy_scope(self.store,self.workspace,'RKO')
+        self.assertEqual(scoped,kv_scoped_workspace(self.workspace,'RKO'))
+        moved=KartScoringScope(self.store).read(scoped,{'circuit_id':'RKO'})
+        self.assertEqual(moved['run_id'],run)
+        self.assertEqual(json.loads(moved['registry']['registry_json'])['KV01']['bestEver']['score'],98.7)
+        self.assertEqual(self.store._execute('SELECT workspace_id FROM velocity_kv_recorder_bindings WHERE recording_id=?',('REC-LEGACY',),fetchone=True)['workspace_id'],scoped)
+        # Navigating another circuit may not steal or rotate the migrated run.
+        other=kv_migrate_legacy_scope(self.store,self.workspace,'OTHER')
+        self.assertNotEqual(other,scoped)
+        KartScoringScope(self.store).read(other,{'circuit_id':'OTHER'})
+        self.assertEqual(KartScoringScope(self.store).read(scoped,{'circuit_id':'RKO'})['run_id'],run)
 
     def test_mode_epoch_survives_new_store_instance_and_redeployment(self):
         scope,reg,kv=self._seed()
@@ -269,7 +290,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from data_recorder import RecorderStore
-from spotter_registry_scope import RegistryRuns
+from spotter_registry_scope import RegistryRuns, kv_scoped_workspace, kv_migrate_legacy_scope
 from backend.services.kart_scoring_scope import KartScoringScope
 from backend.services.spotter_kv_scores import apply_recorder_scores
 

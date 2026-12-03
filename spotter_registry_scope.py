@@ -42,6 +42,38 @@ def _chronological_history(events):
             (str(e.get('team')), str(e.get('at'))) in superseded)]
 
 
+def kv_scoped_workspace(workspace_id, circuit_id):
+    """Use a persistent circuit-specific KV registry, shared by Spotter and Analyzer."""
+    wid, cid = str(workspace_id or '').strip(), str(circuit_id or '').strip()
+    if not wid or not cid:
+        raise ValueError('Espace et circuit requis pour le registre KV')
+    return f'{wid}:circuit:{cid}'
+
+
+def kv_migrate_legacy_scope(store, workspace_id, circuit_id):
+    """Move only a matching legacy current KV run without changing its run_id.
+
+    This is transactional under RecorderStore._lock and preserves old archives.
+    Returning to a different circuit cannot take over that run.
+    """
+    scoped = kv_scoped_workspace(workspace_id, circuit_id)
+    with store._lock:
+        if store._execute('SELECT run_id FROM velocity_spotter_registry_runs WHERE workspace_id=?',
+                          (scoped,), fetchone=True):
+            return scoped
+        old = store._execute('SELECT circuit_id FROM velocity_spotter_registry_runs WHERE workspace_id=?',
+                             (workspace_id,), fetchone=True)
+        if not old or str(old.get('circuit_id') or '') != str(circuit_id):
+            return scoped
+        store._execute('UPDATE velocity_spotter_registry_runs SET workspace_id=? WHERE workspace_id=? AND circuit_id=?',
+                       (scoped, workspace_id, circuit_id))
+        store._execute('UPDATE velocity_kart_scoring_scope SET workspace_id=? WHERE workspace_id=?',
+                       (scoped, workspace_id))
+        store._execute('UPDATE velocity_kv_recorder_bindings SET workspace_id=? WHERE workspace_id=? AND circuit_id=?',
+                       (scoped, workspace_id, circuit_id))
+    return scoped
+
+
 class RegistryRuns:
     """Atomic within a RecorderStore connection; all data lives in SQL."""
 

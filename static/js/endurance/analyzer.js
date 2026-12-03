@@ -49,6 +49,7 @@ let analyzerKartsTimer=null;
 let analyzerKartsLoading=false;
 let analyzerKartsActivationRunning=false;
 let analyzerKartsActivatedContext='';
+function analyzerKvHeaders(json=false){return {...(json?{'Content-Type':'application/json'}:{}),'X-Velocity-KV-Circuit':analyzerSessionCircuit()};}
 let analyzerKartsLastMarkup='';
 let analyzerRelayScoreData=null;
 let analyzerRelayScoreLoading=false;
@@ -1816,14 +1817,13 @@ function analyzerRefreshVelocityDeltaCells(){
 async function analyzerActivateKartsCollection(){
  const circuit=String(analyzerSessionCircuit()||'');
  if(!circuit||analyzerKartsActivationRunning)return;
- const ctx=circuit+':'+String(state?.apex_session_id||state?.apex_session_title||'');
- if(analyzerKartsActivatedContext===ctx)return;
+ // Always ask the server: a local activation flag cannot prove the run is active.
  analyzerKartsActivationRunning=true;
  try{
-  const response=await fetch('/api/spotter-kv-tracking',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',cache:'no-store'});
+  const response=await fetch('/api/spotter-kv-tracking',{method:'POST',headers:analyzerKvHeaders(true),body:'{}',cache:'no-store'});
   const payload=await response.json();
   if(!response.ok||!payload.ok)throw Error(payload.error||'Collecte KV indisponible');
-  analyzerKartsActivatedContext=ctx;
+  analyzerKartsActivatedContext=circuit;
   // Populate provisional observed teams only AFTER the explicit start.
   // A provisional slot never confirms a physical kart identity.
   if(typeof spotterPullRegistry==='function')await spotterPullRegistry({forceServer:true});
@@ -1841,10 +1841,11 @@ async function analyzerFetchLiveKarts(){
  if(analyzerVelocityView!=='karts'||analyzerKartsLoading)return;
  analyzerKartsLoading=true;
  try{
-  const response=await fetch('/api/spotter-registry',{cache:'no-store'});
+  const response=await fetch('/api/spotter-registry',{cache:'no-store',headers:analyzerKvHeaders()});
   if(!response.ok)throw Error(`Registre KV indisponible (${response.status})`);
   const data=await response.json();
   if(!data?.ok)throw Error(data?.error||'Registre KV indisponible');
+  if(String(data.circuit_id||'')!==String(analyzerSessionCircuit()||''))return;
   analyzerKartsSnapshot=data;if(!analyzerKartsActivationRunning&&!analyzerKartsLastError)analyzerKartsLastError='';
  }catch(error){analyzerKartsLastError=String(error?.message||error)}
  finally{analyzerKartsLoading=false;if(analyzerVelocityView==='karts')analyzerRenderLiveKarts()}
@@ -1852,7 +1853,7 @@ async function analyzerFetchLiveKarts(){
 async function analyzerStopKartsCollection(){
  if(!window.confirm('Terminer le suivi Karts et archiver ses notes ? Le prochain démarrage utilisera un nouveau registre vide.'))return;
  try{
-  const response=await fetch('/api/spotter-kv-tracking',{method:'DELETE',cache:'no-store'});
+  const response=await fetch('/api/spotter-kv-tracking',{method:'DELETE',cache:'no-store',headers:analyzerKvHeaders()});
   const payload=await response.json();
   if(!response.ok||!payload.ok)throw Error(payload.error||'Arrêt impossible');
   analyzerKartsActivatedContext='';analyzerKartsLastError='';
@@ -1873,7 +1874,7 @@ async function analyzerConfirmKartTransfer(kv){
  if(!window.confirm(`Confirmer le transfert du kart ${kv} vers ${label} ?\nUn nouveau relais sera créé si l’équipe change.`))return;
  try{
   const response=await fetch('/api/spotter-registry/confirm-transfer',{method:'POST',
-   headers:{'Content-Type':'application/json'},cache:'no-store',
+   headers:analyzerKvHeaders(true),cache:'no-store',
    body:JSON.stringify({run_id:current.run_id,base_updated_at_ms:current.registry_updated_at_ms,
     kv,team:`apex:${rowId}`,team_label:label})});
   const result=await response.json();
@@ -5526,7 +5527,7 @@ function closeRaceInviteShare(){const modal=document.getElementById('raceInviteS
 async function copyRaceInviteLink(){const link=velocityInviteShare.link;if(!link)return;const status=document.getElementById('raceInviteCopyStatus');try{await navigator.clipboard.writeText(link)}catch(_){const area=document.createElement('textarea');area.value=link;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();document.execCommand?.('copy');area.remove()}if(status){status.textContent='✓ Lien copié';setTimeout(()=>{if(status.textContent==='✓ Lien copié')status.textContent=''},1800)}raceSessionFeedback(`Lien d’invitation ${velocityInviteShare.memberName} copié.`)}
 async function shareRaceInviteLink(){const link=velocityInviteShare.link;if(!link)return;const title=`Velocity — invitation de ${velocityInviteShare.memberName}`;if(navigator.share){try{await navigator.share({title,text:'Associez votre appareil à Velocity.',url:link});return}catch(e){if(e?.name==='AbortError')return}}await copyRaceInviteLink()}
 async function toggleRaceInviteQr(){const wrap=document.getElementById('raceInviteQrWrap'),img=document.getElementById('raceInviteQrImage'),loading=document.getElementById('raceInviteQrLoading'),error=document.getElementById('raceInviteQrError');if(!wrap||!img||!velocityInviteShare.token)return;if(!wrap.hidden){wrap.hidden=true;return}wrap.hidden=false;img.hidden=true;if(error)error.hidden=true;if(loading){loading.hidden=false;loading.textContent='Génération du QR Code…'}try{const r=await fetch(`/api/invite/${encodeURIComponent(velocityInviteShare.token)}/qr?t=${Date.now()}`,{cache:'no-store'});if(!r.ok)throw new Error('QR indisponible');const blob=await r.blob();if(!String(blob.type||'').startsWith('image/'))throw new Error('Réponse QR invalide');if(velocityInviteQrObjectUrl)URL.revokeObjectURL(velocityInviteQrObjectUrl);velocityInviteQrObjectUrl=URL.createObjectURL(blob);img.src=velocityInviteQrObjectUrl;img.hidden=false;if(loading)loading.hidden=true}catch(_){if(loading)loading.hidden=true;if(error)error.hidden=false}}
-async function inviteRaceMember(memberId,memberName){try{const r=await fetch(`/api/members/${encodeURIComponent(memberId)}/invite`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||'Invitation impossible');openRaceInviteShare(memberName,data.link);void velocityTeamBackupRefresh()}catch(e){raceSessionFeedback(e.message||String(e),true)}}
+async function inviteRaceMember(memberId,memberName){try{const r=await fetch(`/api/members/${encodeURIComponent(memberId)}/invite`,{method:'POST',headers:analyzerKvHeaders(true),body:'{}'});const data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||'Invitation impossible');openRaceInviteShare(memberName,data.link);void velocityTeamBackupRefresh()}catch(e){raceSessionFeedback(e.message||String(e),true)}}
 function renderRaceRolePicker(containerId,role,currentValues=[],active=false){const box=document.getElementById(containerId),team=currentRaceTeam();if(!box)return;const current=new Set((Array.isArray(currentValues)?currentValues:(currentValues?[currentValues]:[])).map(String));const members=(team?.members||[]).filter(m=>(m.roles||[]).includes(role));const attr=active?'data-active-role-member':'data-race-role-member';box.innerHTML=members.length?members.map(m=>`<label><input type="checkbox" ${attr}="${role}" value="${analyzerEscape(m.id)}" ${current.has(String(m.id))?'checked':''}> <span>${analyzerEscape(m.name)}</span></label>`).join(''):'<em>Aucun membre autorisé</em>'}
 function renderRaceAssignmentSelectors(){const team=currentRaceTeam();renderRaceRolePicker('raceAssignTM','team_manager',velocityRaceSession?.assignments?.team_manager||[]);renderRaceRolePicker('raceAssignSpotter','spotter',velocityRaceSession?.assignments?.spotter||[]);renderRaceRolePicker('raceAssignPilot','pilot',velocityRaceSession?.assignments?.pilot||[]);const teamLabel=document.getElementById('raceSessionTeam');if(teamLabel)teamLabel.textContent=team?.name||'—';const circuit=document.getElementById('raceSessionCircuit');if(circuit)circuit.textContent=raceSessionCircuitName()}
 function currentAssignmentPayload(){const out={team_manager:[],spotter:[],pilot:[]};document.querySelectorAll('[data-race-role-member]:checked').forEach(el=>{const role=el.dataset.raceRoleMember;if(out[role])out[role].push(el.value)});return out}
@@ -5627,7 +5628,7 @@ function velocityApplyPilotFocusTarget(session){
 }
 async function createRaceSession(){const team=currentRaceTeam();if(!team)return raceSessionFeedback('Sélectionnez une équipe.',true);const button=document.querySelector('.race-session-create');if(button)button.disabled=true;try{const circuitId=String(document.getElementById('raceSessionCircuitSelect')?.value||state.circuit_id||'').trim();if(!circuitId)throw new Error('Sélectionnez un circuit.');if(String(state.circuit_id||'')!==circuitId){const rc=await fetch('/api/circuit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({circuit_id:circuitId})});const dc=await rc.json();if(!rc.ok||!dc.ok)throw new Error(dc.error||'Changement de circuit impossible')}const body={name:document.getElementById('raceSessionNameCreate')?.value?.trim()||'',team_id:team.id,team_name:team.name,assignments:currentAssignmentPayload()};const r=await fetch('/api/race-session/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||'Création impossible');velocityRaceSession=data.session;window.velocityRaceSession=data.session;raceSessionRender(data.session);closeRaceSessionManager();showMode('analyzer')}catch(e){raceSessionFeedback(e.message||String(e),true)}finally{if(button)button.disabled=false}}
 async function saveRaceAssignments(){const assignments={team_manager:[],spotter:[],pilot:[]};document.querySelectorAll('[data-active-role-member]:checked').forEach(el=>{const role=el.dataset.activeRoleMember;if(assignments[role])assignments[role].push(el.value)});try{const r=await fetch('/api/race-session/assignments',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignments})});const data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||'Mise à jour impossible');velocityRaceSession=data.session;raceSessionRender(data.session);raceSessionFeedback('Rôles actifs appliqués. Les appareils se mettent à jour automatiquement.')}catch(e){raceSessionFeedback(e.message||String(e),true)}}
-async function performEndRaceSession(){const r=await fetch('/api/race-session/end',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||'Arrêt impossible');velocityRaceSession=null;window.velocityRaceSession=null;raceSessionRender(null);raceSessionFeedback('Session terminée. La Team reste enregistrée pour les prochaines courses.')}
+async function performEndRaceSession(){const r=await fetch('/api/race-session/end',{method:'POST',headers:analyzerKvHeaders(true),body:'{}'}),data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||'Arrêt impossible');velocityRaceSession=null;window.velocityRaceSession=null;raceSessionRender(null);raceSessionFeedback('Session terminée. La Team reste enregistrée pour les prochaines courses.')}
 function endRaceSession(){openRaceSessionEndModal()}
 function velocityShowInviteInstallStep(memberName='',teamName=''){
   const pair=document.getElementById('velocityInvitePairStep'),install=document.getElementById('velocityInviteInstallStep');
@@ -5734,7 +5735,7 @@ async function velocityGuestFocusSendPresence(force=false){
    driver:String(d.driver).trim(),apex_row:d.apex_row??null
   })):[];
   const r=await fetch('/api/access/focus-presence',{
-   method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+   method:'POST',headers:analyzerKvHeaders(true),cache:'no-store',
    body:JSON.stringify({mode,session_id:velocityGuestFocusSession,
     circuit_id:mode?state.circuit_id:'',followed_driver:mode?(state.followed_driver||state.followed?.driver||''):'',teams})
   });

@@ -39,7 +39,7 @@ from backend.network import local_ip
 from backend.services.race_state import RaceStateService
 from backend.services.relay_score_engine import fetch_and_compute
 from data_recorder import RecorderStore, RecorderManager
-from spotter_registry_scope import RegistryRuns
+from spotter_registry_scope import RegistryRuns, kv_scoped_workspace, kv_migrate_legacy_scope
 from backend.services.kart_scoring_scope import KartScoringScope
 from spotter_invariants import spotter_snapshot_error
 
@@ -2437,8 +2437,9 @@ def create_race_session():
         session_context={"circuit_id":circuit_id,"session_id":sid,
                          "session_title":str(session.get("name") or "")}
         service=KartScoringScope(_spotter_persistent_store())
-        current=service.read(workspace_id,session_context)
-        service.rotate(workspace_id,session_context,expected_run_id=current['run_id'])
+        kv_workspace=kv_migrate_legacy_scope(_spotter_persistent_store(),workspace_id,circuit_id)
+        current=service.read(kv_workspace,session_context)
+        service.rotate(kv_workspace,session_context,expected_run_id=current['run_id'])
     except Exception:
         app.logger.exception("Registre KV : nouvelle Session non initialisée")
         # The recorded race must not be discarded after a successful start.
@@ -3166,7 +3167,7 @@ def velocity_update_kart_setup():
         service = KartScoringScope(_spotter_persistent_store())
         current = service.read(workspace, context)
         with TEAM_DATA_LOCK:
-            course = _active_session_for_workspace(TEAM_DATA, workspace)
+            course = _active_session_for_workspace(TEAM_DATA, _current_workspace_id())
         if course and course.get('status') == 'active':
             if reset or (current['mode'] and current['mode'] != mode):
                 return jsonify(ok=False,error='Terminez la Session Course avant de réinitialiser les notes ou changer le mode kart.'),409
@@ -3245,20 +3246,29 @@ def _spotter_shared_read(workspace_id, circuit_id=None):
 
 
 def _spotter_registry_run_context():
-    """Use current workspace's live circuit, active Session Course and Apex title.
+    """Resolve KV from the requested circuit, not another tab's current course.
 
-    A new run on the same circuit may also be started explicitly; the older
-    registry always remains in the archive. Unknown context never forces a reset.
+    Only an active Session Course FOR THE REQUESTED CIRCUIT contributes its
+    session id. Browser navigation is read-only and never rotates a run.
     """
     workspace_id = _current_workspace_id()
+    requested = str(request.headers.get('X-Velocity-KV-Circuit') or
+                    request.args.get('circuit_id') or '').strip()[:128]
+    circuit_id = requested or str(STATE.get('circuit_id') or '').strip()
     with TEAM_DATA_LOCK:
         active = deepcopy(_active_session_for_workspace(TEAM_DATA, workspace_id))
-    circuit_id = str((active or {}).get("circuit_id") or STATE.get("circuit_id") or "")
-    session_id = str((active or {}).get("id") or "")
-    title = str(STATE.get("apex_session_title") or "")
-    return workspace_id, {"circuit_id":circuit_id,"session_id":session_id,"session_title":title,
-                          "title_observed_at_ms":int(STATE.get("apex_session_title_seen_at_ms") or 0),
-                          "circuit_observed_at_ms":int(STATE.get("circuit_selected_at_ms") or 0)}
+    if active and active.get('status') == 'active' and not circuit_id:
+        circuit_id = str(active.get('circuit_id') or '')
+    same_session = bool(active and active.get('status') == 'active' and
+                        str(active.get('circuit_id') or '') == circuit_id)
+    session_id = str(active.get('id') or '') if same_session else ''
+    title = str(STATE.get('apex_session_title') or '') if not requested or requested == str(STATE.get('circuit_id') or '') else ''
+    scoped = (kv_migrate_legacy_scope(_spotter_persistent_store(), workspace_id, circuit_id)
+              if circuit_id else workspace_id)
+    return scoped, {'circuit_id': circuit_id, 'session_id': session_id,
+                    'session_title': title,
+                    'title_observed_at_ms': int(STATE.get('apex_session_title_seen_at_ms') or 0),
+                    'circuit_observed_at_ms': int(STATE.get('circuit_selected_at_ms') or 0)}
 
 
 def _spotter_registry_response(run):
@@ -3343,7 +3353,7 @@ def velocity_start_kv_tracking():
             # attaching KV scoring to it must not create another recorder or
             # stop Lab. Never attach to a foreign workspace's KV recorder.
             with TEAM_DATA_LOCK:
-                course=deepcopy(_active_session_for_workspace(TEAM_DATA,workspace))
+                course=deepcopy(_active_session_for_workspace(TEAM_DATA,_current_workspace_id()))
             active_for_circuit=[r for r in store.active_recordings()
                                 if str(r.get('circuit_id') or '')==circuit]
             session_id=(str(course.get('recorder_id') or '')
@@ -3405,7 +3415,8 @@ def velocity_stop_kv_tracking():
                 (workspace,run_id,context['circuit_id']),fetchone=True)
             if not binding:
                 return jsonify(ok=True,stopped=False,run_id=run_id)
-            dedicated=_kv_active_recorder(store,workspace,run_id)
+            bound=_kv_bound_recorder(store,workspace,run_id,context['circuit_id'])
+            dedicated=(bound if bound and str(bound.get('name') or '').startswith(VELOCITY_KV_RECORDER_PREFIX) else None)
             store._execute('DELETE FROM velocity_kv_recorder_bindings WHERE workspace_id=? AND run_id=?',
                            (workspace,run_id))
             selected,_=service.rotate(workspace,context,expected_run_id=run_id)
@@ -3432,7 +3443,7 @@ def get_spotter_registry():
         setup=KartScoringScope(_spotter_persistent_store()).read(workspace,context)
         registry=json.loads(run['registry_json'])
         with TEAM_DATA_LOCK:
-            active_course=_active_session_for_workspace(TEAM_DATA,workspace)
+            active_course=_active_session_for_workspace(TEAM_DATA,_current_workspace_id())
         kv_recorder=_kv_active_recorder(_spotter_persistent_store(),workspace,setup['run_id'])
         bound_recorder=_kv_bound_recorder(_spotter_persistent_store(),workspace,setup['run_id'],context['circuit_id'])
         has_source=bool(bound_recorder)
@@ -3445,7 +3456,7 @@ def get_spotter_registry():
         result.update(kart_mode=setup['mode'],kart_scoring_epoch=setup['epoch'],
                       kart_scoring_status=scoring_status,kart_scored_count=num_server_scores,
                       kart_tracking_active=has_source,
-                      workspace_id=workspace,
+                      workspace_id=_current_workspace_id(),
                       ok=True,registry=registry,
                       registry_updated_at_ms=int(run.get("updated_at_ms") or 0))
         response=jsonify(result)
@@ -3567,7 +3578,11 @@ def new_spotter_registry_course():
             return jsonify(ok=False,error='Course KV modifiée entre-temps'),409
         # An explicit new race invalidates the previous KV recorder. Stop it
         # before a user can start collecting evidence for the new run.
-        previous_kv=_kv_active_recorder(_spotter_persistent_store(),workspace,current['run_id'])
+        previous_bound=_kv_bound_recorder(_spotter_persistent_store(),workspace,current['run_id'],context['circuit_id'])
+        previous_kv=(previous_bound if previous_bound and str(previous_bound.get('name') or '').startswith(VELOCITY_KV_RECORDER_PREFIX) else None)
+        _spotter_persistent_store()._execute(
+            'DELETE FROM velocity_kv_recorder_bindings WHERE workspace_id=? AND run_id=?',
+            (workspace,current['run_id']))
         if previous_kv:
             try:
                 _get_recorder_manager().stop(previous_kv['id'])
@@ -3591,6 +3606,10 @@ def spotter_registry_archives_export():
         runs=RegistryRuns(_spotter_persistent_store())
         current=runs.current(workspace,**context)
         archives=runs.archives(workspace)
+        legacy_workspace=_current_workspace_id()
+        if legacy_workspace != workspace:
+            archives += [a for a in runs.archives(legacy_workspace)
+                         if str(a.get('circuit_id') or '')==context['circuit_id']]
         memory=io.BytesIO()
         with zipfile.ZipFile(memory,"w",zipfile.ZIP_DEFLATED) as bundle:
             index=[]
@@ -3760,12 +3779,8 @@ def set_circuit():
     STATE["circuit_selected_at_ms"] = int(time.time()*1000)
     # Never persist/rotate the shared kart or Spotter run for a guest.
     # Admin behavior is unchanged; guests only modify their private live view.
-    if _velocity_is_authorized():
-        try:
-            RegistryRuns(_spotter_persistent_store()).current(
-                workspace_id,circuit_id=circuit_id,explicit_circuit_change=True)
-        except Exception:
-            app.logger.exception("Registre KV : sélection explicite du circuit %s",circuit_id)
+    # Merely consulting a different circuit must NEVER archive an active KV run.
+    # The next circuit-scoped GET reads the existing run (or creates an empty one).
     return jsonify(ok=True, circuit_id=circuit_id, circuit_name=circuits[circuit_id].get("name"))
 
 

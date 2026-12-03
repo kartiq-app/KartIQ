@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from spotter_registry_scope import RegistryRuns
+from spotter_registry_scope import RegistryRuns, kv_scoped_workspace
 
 
 class SQLiteStore:
@@ -84,6 +84,20 @@ class IsolationTests(unittest.TestCase):
         b=self.runs.current('w',circuit_id='Dunois',session_title='ENDURANCE',new_run=True)
         self.assertNotEqual(a['run_id'],b['run_id'])
         self.assertEqual(len(self.runs.archives('w')),1)
+
+    def test_v1893_navigation_does_not_rotate_circuit_a(self):
+        key_a=kv_scoped_workspace('w','A')
+        key_b=kv_scoped_workspace('w','B')
+        a=self.runs.current(key_a,circuit_id='A')
+        ok,_=self.runs.save(key_a,a['run_id'],{
+            'KV01':{'bestEver':{'score':95.5},'history':[{'team':'ALPHA','at':1}]}},circuit_id='A')
+        self.assertTrue(ok)
+        b=self.runs.current(key_b,circuit_id='B')
+        self.assertEqual(json.loads(b['registry_json']),{})
+        recovered=self.runs.current(key_a,circuit_id='A')
+        self.assertEqual(recovered['run_id'],a['run_id'])
+        self.assertEqual(json.loads(recovered['registry_json'])['KV01']['bestEver']['score'],95.5)
+        self.assertFalse(self.runs.save(key_b,a['run_id'],{'KV01':{'history':[]}},circuit_id='B')[0])
 
     def test_workspaces_isolated(self):
         a=self.runs.current('Alice',circuit_id='Dunois',session_title='RACE')

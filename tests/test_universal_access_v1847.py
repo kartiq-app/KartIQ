@@ -56,7 +56,7 @@ class AccessStaticTests(unittest.TestCase):
         self.assertIn('def _velocity_guest_runtime_id(', src)
         self.assertIn('return _velocity_guest_runtime_id(grant)', src)
         self.assertIn('"/api/circuit", "/api/follow", "/api/apex/frame", "/api/apex/status"', src)
-        self.assertIn('if _velocity_is_authorized():\n        try:\n            RegistryRuns', src)
+        self.assertIn('Merely consulting a different circuit must NEVER archive an active KV run', src)
         self.assertIn('if not guest_live:', src)
         self.assertNotIn('pilot_focus_driver": str((driver', src)
 

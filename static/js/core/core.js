@@ -683,7 +683,7 @@ async function velocitySetKartMode(mode){
  if(overlay)overlay.dataset.saving='true';
  velocityRenderKartModeChoice();
  try{
-  const response=await fetch('/api/kart-setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})});
+  const response=await fetch('/api/kart-setup',{method:'POST',headers:{'Content-Type':'application/json','X-Velocity-KV-Circuit':String(state?.circuit_id||'')},body:JSON.stringify({mode})});
   const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||'Mode non enregistré');
   state.kart_setup_mode=mode;state.kart_scoring_epoch=payload.epoch;
   velocityKartScoreEnsureScope();
@@ -699,7 +699,7 @@ async function velocityKartNewRace(){
  const mode=velocityKartScoreMode();if(!mode){alert('Choisissez d’abord Kart fixe ou Quick Change.');return}
  if(!confirm('Nouvelle course sur ce circuit : remettre à zéro les notes Potentiel et Vitesse récente ? Le registre KV de la course précédente sera archivé et un nouveau registre sera créé.'))return;
  try{
-  const response=await fetch('/api/kart-setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reset:true})});
+  const response=await fetch('/api/kart-setup',{method:'POST',headers:{'Content-Type':'application/json','X-Velocity-KV-Circuit':String(state?.circuit_id||'')},body:JSON.stringify({reset:true})});
   const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||'Réinitialisation impossible');
   state.kart_scoring_epoch=payload.epoch;velocityKartScoreEnsureScope();
   // Garder le marqueur du dernier tour connu : ne pas rejouer un ancien llp.

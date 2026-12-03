@@ -137,6 +137,7 @@ let spotterSetupRequested=false;
 // V1857: a new Quick Change setup must not be erased by a stale GET.
 let spotterLaunchAwaitingServer=false;
 let spotterCircuitContext='';
+function spotterKvHeaders(json=false){return {...(json?{'Content-Type':'application/json'}:{}),'X-Velocity-KV-Circuit':spotterCurrentCircuit()};}
 function spotterCurrentCircuit(){
  return String(spotterLiveState()?.circuit_id||spotterLiveState()?.selected_circuit||'').trim();
 }
@@ -685,10 +686,14 @@ async function spotterPullRegistry({forceServer=false}={}){
  if(spotterRegistryLoading)return spotterRegistryLoading;
  spotterRegistryLoading=(async()=>{
   try{
+   const requestedCircuit=spotterCurrentCircuit();
    const read=async()=>{
-    const response=await fetch('/api/spotter-registry',{cache:'no-store'});
+    const response=await fetch('/api/spotter-registry',{cache:'no-store',
+     headers:{'X-Velocity-KV-Circuit':requestedCircuit}});
     if(!response.ok)throw new Error('HTTP '+response.status);
     const payload=await response.json();
+    if(requestedCircuit!==spotterCurrentCircuit()||String(payload?.circuit_id||'')!==requestedCircuit)
+     throw new Error('Contexte circuit modifié pendant la synchronisation KV');
     if(!payload?.ok||!payload.run_id||!payload.registry||
        typeof payload.registry!=='object'||Array.isArray(payload.registry))
      throw new Error('Contexte course KV invalide');
@@ -767,7 +772,7 @@ async function spotterPushRegistry(){
  const sentSnapshot=spotterClone(spotterState.kartRegistry||{});
  try{
   const response=await fetch('/api/spotter-registry',{
-   method:'POST',headers:{'Content-Type':'application/json'},
+   method:'POST',headers:spotterKvHeaders(true),
    body:JSON.stringify({run_id:sentRun,base_updated_at_ms:spotterRegistryUpdatedAt,registry:sentSnapshot})
   });
   const payload=await response.json().catch(()=>({}));
@@ -2250,7 +2255,7 @@ function spotterKartTrackingPanel(){
 }
 async function spotterStartKvCollection(){
  try{
-  const response=await fetch('/api/spotter-kv-tracking',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const response=await fetch('/api/spotter-kv-tracking',{method:'POST',headers:spotterKvHeaders(true),body:'{}'});
   const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Démarrage impossible');
   await spotterPullRegistry({forceServer:true});await spotterRegistrySeedLiveTeams();window.alert('Collecte KV démarrée côté serveur.');
  }catch(error){window.alert(String(error?.message||error));}
@@ -2258,7 +2263,7 @@ async function spotterStartKvCollection(){
 async function spotterStopKvCollection(){
  if(!window.confirm('Terminer la collecte KV ? Le registre et ses notes seront conservés.'))return;
  try{
-  const response=await fetch('/api/spotter-kv-tracking',{method:'DELETE'});
+  const response=await fetch('/api/spotter-kv-tracking',{method:'DELETE',headers:spotterKvHeaders()});
   const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Arrêt impossible');
   await spotterPullRegistry({forceServer:true});
   renderSpotterFoundation('live');

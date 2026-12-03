@@ -126,45 +126,33 @@ def apply_recorder_scores(store, recording_id, teams):
     Returns the number of updated KVs. Safe under concurrent browsers and
     multiple Render workers; a stale run or recording is ignored.
     """
-    state=store.get_race_team_state() or {}
-    active=next((s for s in state.get('sessions',[]) if s.get('status')=='active'
-                 and str(s.get('recorder_id') or '')==str(recording_id)),None)
-    dedicated_run_id = None
-    if active:
-        workspace=str(active.get('workspace_id') or '')
-        context={'circuit_id':str(active.get('circuit_id') or ''),
-                 'session_id':str(active.get('id') or ''),
-                 'session_title':str(active.get('name') or '')}
-    else:
-        # Only an explicitly started, still-active KV recorder is eligible.
-        # A Lab recording or a stopped KV job must NEVER score a registry.
-        rec = store.get_recording(recording_id)
-        prefix = 'KV_TRACK_V1851:'
-        name = str((rec or {}).get('name') or '')
-        active_ids = {str(r.get('id')) for r in store.active_recordings()}
-        if str(recording_id) not in active_ids:return 0
-        if name.startswith(prefix):
-            identity=name[len(prefix):]
-            if ':' not in identity:return 0
-            workspace,dedicated_run_id=identity.rsplit(':',1)
-        else:
-            # A user explicitly activated Karts and bound this live recorder
-            # to one workspace/run. The separate virtual-ranking engine has been removed.
-            bound=store._execute("SELECT workspace_id,run_id,circuit_id FROM velocity_kv_recorder_bindings WHERE recording_id=?",
-                (str(recording_id),),fetchone=True)
-            if not bound or str(bound['circuit_id'])!=str(rec.get('circuit_id') or ''):return 0
-            workspace=str(bound['workspace_id'])
-            dedicated_run_id=str(bound['run_id'])
-        # Sessionless registry context has no Course session ID. Never create a
-        # different run while scoring; read the current run by its real context.
-        run_row = store._execute("SELECT circuit_id,session_id,session_title FROM velocity_spotter_registry_runs WHERE workspace_id=? AND run_id=?",
-            (workspace,dedicated_run_id),fetchone=True)
-        if not run_row:return 0
-        context={'circuit_id':str(run_row.get('circuit_id') or ''),
-                 'session_id':str(run_row.get('session_id') or ''),
-                 'session_title':str(run_row.get('session_title') or '')}
-        if context['session_id'] or context['circuit_id'] != str(rec.get('circuit_id') or ''):
-            return 0
+    # All collector types (Lab, Session, Karts) score ONLY an explicitly bound
+    # circuit-scoped KV run. Session metadata must never redirect scoring into
+    # the unscoped workspace registry or resurrect a finished KV analysis.
+    rec = store.get_recording(recording_id)
+    active_ids = {str(r.get('id')) for r in store.active_recordings()}
+    # Legacy test/migration Session rows may not have a persisted Recorder row;
+    # the explicit binding and active Session metadata are still authoritative.
+    if str(recording_id) not in active_ids:
+        sessions=(store.get_race_team_state() or {}).get('sessions',[])
+        active_session=next((x for x in sessions if x.get('status')=='active'
+                             and str(x.get('recorder_id') or '')==str(recording_id)),None)
+        if not active_session:return 0
+    binding_row = store._execute(
+        'SELECT workspace_id,run_id,circuit_id FROM velocity_kv_recorder_bindings WHERE recording_id=?',
+        (str(recording_id),),fetchone=True)
+    if not binding_row or (rec and str(binding_row.get('circuit_id') or '') != str(rec.get('circuit_id') or '')):
+        return 0
+    workspace = str(binding_row['workspace_id'])
+    dedicated_run_id = str(binding_row['run_id'])
+    run_row = store._execute(
+        'SELECT circuit_id,session_id,session_title FROM velocity_spotter_registry_runs WHERE workspace_id=? AND run_id=?',
+        (workspace,dedicated_run_id),fetchone=True)
+    if not run_row:
+        return 0
+    context = {'circuit_id':str(run_row.get('circuit_id') or ''),
+               'session_id':str(run_row.get('session_id') or ''),
+               'session_title':str(run_row.get('session_title') or '')}
     if not workspace:return 0
     # The explicit KV binding is the sole authority for scoring. A running
     # Session Course alone must never reactivate a terminated KV analysis.
