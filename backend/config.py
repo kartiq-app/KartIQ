@@ -5,7 +5,7 @@ import json
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1895"
+APP_VERSION = "7.2.1898"
 APP_RELEASE_NAME = "VELOCITY LAB HISTORIQUE KV"
 
 

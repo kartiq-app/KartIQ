@@ -458,6 +458,7 @@
         <button id="velocityLabOfficialTab" class="active" type="button" onclick="setVelocityLabMode('official')">COMPARAISON</button>
         <button id="velocityLabSprintTab" type="button" onclick="setVelocityLabMode('sprint')">SCORE SPRINT <span>EXPÉRIMENTAL</span></button>
         <button id="velocityLabRecorderTab" type="button" onclick="setVelocityLabMode('recorder')">ASPIRER UNE COURSE</button>
+        <button id="velocityLabKvHistoryTab" type="button" onclick="setVelocityLabMode('kvhistory')">HISTORIQUE KV</button>
       </div>
       <section id="velocityLabOfficialPanel">
       <section class="velocity-lab-ranking">
@@ -490,6 +491,17 @@
           </div>
         </div>
         <div id="velocityLabSprintResults" class="velocity-lab-sprint-results" aria-live="polite"><div class="velocity-lab-placeholder">Validez les sessions puis lancez le calcul.</div></div>
+      </section>
+      <section id="velocityLabKvHistoryPanel" class="velocity-lab-kv-history" hidden>
+        <div class="velocity-recorder-intro">
+          <div><span>REGISTRES KV · CONSULTATION UNIQUEMENT</span><h3>HISTORIQUE DES KARTS</h3><p>Retrouve les analyses KV enregistrées, classées par circuit et par date. Les notes et les affectations sont lues directement depuis le registre serveur ; aucun Recorder Lab n'est lancé.</p></div>
+          <button type="button" class="velocity-kv-refresh" onclick="loadVelocityLabKvHistory()">ACTUALISER</button>
+        </div>
+        <div id="velocityLabKvHistoryStatus" class="velocity-kv-history-status" role="status" aria-live="polite">Ouvrez l'onglet pour charger les historiques.</div>
+        <div class="velocity-kv-history-layout">
+          <section class="velocity-recorder-section"><div class="velocity-recorder-section-title"><strong>ANALYSES ENREGISTRÉES</strong><span id="velocityLabKvHistoryCount">0</span></div><div id="velocityLabKvHistoryList" class="velocity-kv-history-list"></div></section>
+          <section class="velocity-recorder-section"><div class="velocity-recorder-section-title"><strong>CLASSEMENT ET REGISTRE KV</strong></div><div id="velocityLabKvHistoryDetail" class="velocity-kv-history-detail"><div class="analyzer-empty">Sélectionnez une analyse pour afficher ses karts.</div></div></section>
+        </div>
       </section>
       <section id="velocityLabRecorderPanel" class="velocity-lab-recorder-panel" hidden>
         <div class="velocity-recorder-intro">

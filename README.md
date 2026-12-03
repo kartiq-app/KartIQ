@@ -1,3 +1,16 @@
+### V7.2.1898 — Couleurs des notes KV unifiées (3 décembre 2026)
+
+- Rétablissement du code couleur Spotter (or ≥98, vert ≥90, orange ≥80, rouge <80 et gris si absent) pour PERF. LIVE et VELOCITY dans les deux tableaux Analyzer.
+- Notes provisoires toujours signalées par un astérisque ; aucune modification des seuils ni des calculs.
+- Inclus : corrections V7.2.1896 Historique KV dans Velocity Lab.
+
+### V7.2.1896 — Correction de l’onglet Historique KV (3 décembre 2026)
+
+- Synchronisation du template Flask et du fichier HTML racine : quatrième onglet **HISTORIQUE KV** réellement affiché.
+- Les collecteurs techniques `KV_TRACK_...` sont masqués dans les listes de courses de Velocity Lab, sans suppression des données.
+- Consultation des archives KV en lecture seule, sans démarrer de Recorder.
+- Aucun changement du moteur de notation, de Spotter ou de la collecte Apex.
+
 ### V7.2.1895 — Historique KV dans Velocity Lab
 
 - Consultation en lecture seule des analyses KV par circuit et date.

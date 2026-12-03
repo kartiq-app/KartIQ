@@ -3216,3 +3216,17 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-karts-actions .analyzer-karts-start.is-starting{background:#373323;border-color:#c8a952;color:#fff5d0;cursor:progress}
 .analyzer-karts-actions button:disabled{opacity:.55;cursor:not-allowed}
 .analyzer-karts-health-message{font-size:10px;color:#a6bad1;padding:0 12px 10px;line-height:1.35}
+
+/* V7.2.1898 — shared Spotter KV score scale in both Analyzer tables.
+   Same limits: >=98 gold; >=90 green; >=80 orange; <80 red; absent unknown.
+   Provisional scores keep their asterisk and the SAME performance color. */
+.analyzer-ranking-table .a-note.gold,
+.analyzer-live-karts-table .kartiq-score.gold { color:#f6cd5c; }
+.analyzer-ranking-table .a-note.green,
+.analyzer-live-karts-table .kartiq-score.green { color:#48d98f; }
+.analyzer-ranking-table .a-note.orange,
+.analyzer-live-karts-table .kartiq-score.orange { color:#ff7300; }
+.analyzer-ranking-table .a-note.red,
+.analyzer-live-karts-table .kartiq-score.red { color:#ff6475; }
+.analyzer-ranking-table .a-note.unknown,
+.analyzer-live-karts-table .kartiq-score.unknown { color:#798696; }

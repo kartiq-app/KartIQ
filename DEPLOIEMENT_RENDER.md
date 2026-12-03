@@ -1,3 +1,7 @@
+> Version de livraison : **V7.2.1898** — code couleur KV harmonisé dans les deux tableaux Analyzer ; inclut Historique KV V1896.
+
+> Version de livraison : **V7.2.1896** — correction onglet Historique KV dans le template Flask et filtrage visuel des collecteurs KV.
+
 V7.2.1893 — Suivi Karts multi-circuits : consultation d'un autre circuit sans rotation du registre, clé SQL KV isolée par circuit et espace, migration non destructive du suivi V1892 en cours, conservation des liaisons Recorder pour continuer les notes en arrière-plan. Spotter et Analyzer envoient le circuit explicitement, même après navigation A→B→A. Démarrer contacte toujours le serveur ; aucun court-circuit local silencieux. Le calcul PERF. LIVE / VELOCITY et les transferts Spotter ne sont pas modifiés.
 
 V7.2.1892 : le Suivi Karts peut utiliser un Recorder Velocity Lab lancé volontairement sur le même circuit ; arrêter Karts ne stoppe pas Lab. Aucun deuxième flux Apex créé.

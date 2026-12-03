@@ -75,7 +75,11 @@ function cardHtml(rec,active){
 }
 function renderRecordings(recordings){
  const activeEl=document.getElementById('velocityRecorderActive'),archiveEl=document.getElementById('velocityRecorderArchive');if(!activeEl||!archiveEl)return;
- const all=Array.isArray(recordings)?recordings:[],active=all.filter(r=>ACTIVE_STATUSES.has(String(r.status||'').toLowerCase())),archive=all.filter(r=>!ACTIVE_STATUSES.has(String(r.status||'').toLowerCase()));
+ // KV_TRACK is an internal scoring collector, not a manually saved Lab race.
+ // Hide it from Lab's race lists without altering or deleting the underlying record.
+ const all=(Array.isArray(recordings)?recordings:[]).filter(r=>!String(r.name||'').startsWith('KV_TRACK_'));
+ const active=all.filter(r=>ACTIVE_STATUSES.has(String(r.status||'').toLowerCase()));
+ const archive=all.filter(r=>!ACTIVE_STATUSES.has(String(r.status||'').toLowerCase()));
  activeEl.innerHTML=active.length?active.map(r=>cardHtml(r,true)).join(''):'<div class="analyzer-empty">Aucun enregistrement actif.</div>';
  archiveEl.innerHTML=archive.length?archive.map(r=>cardHtml(r,false)).join(''):'<div class="analyzer-empty">Aucune course enregistrée.</div>';
  const ac=document.getElementById('velocityRecorderActiveCount'),ar=document.getElementById('velocityRecorderArchiveCount');if(ac)ac.textContent=String(active.length);if(ar)ar.textContent=String(archive.length);
