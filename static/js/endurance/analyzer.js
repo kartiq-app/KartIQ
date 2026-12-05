@@ -1085,9 +1085,11 @@ function analyzerPaceSeconds(driver){return parseLapTime(driver?.pace5||driver?.
 function analyzerGridPace(){return (state.drivers||[]).map(analyzerPaceSeconds).filter(Number.isFinite).sort((a,b)=>a-b)}
 // The virtual ranking engine has been removed. LIVE Apex and sector ranking remain independent.
 function setAnalyzerRankingMode(mode){
- analyzerRankingMode=mode==='sectors'?'sectors':'general';
+ analyzerRankingMode=['sectors','pits'].includes(mode)?mode:'general';
  document.getElementById('analyzerGeneralRankingBtn')?.classList.toggle('active',analyzerRankingMode==='general');
  document.getElementById('analyzerSectorRankingBtn')?.classList.toggle('active',analyzerRankingMode==='sectors');
+ document.getElementById('analyzerPitRankingBtn')?.classList.toggle('active',analyzerRankingMode==='pits');
+ if(analyzerRankingMode==='pits')analyzerPitRankingRefresh();
  renderAnalyzer();
 }
 function analyzerRelayRawMetrics(driver,gridNow=null){
@@ -3576,8 +3578,128 @@ function analyzerSectorRankingHeader(sectorCount){
 function analyzerGeneralRankingHeader(){
  return '<th>POS</th><th>IN</th><th>KART</th><th>KV</th><th>VELOCITY</th><th>PERF. LIVE</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th>TOURS</th><th>STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th>ÉCART</th><th>PÉNA.</th><th>TPS. EN PISTE</th>';
 }
+// V7.2.1903 — Classement Stands : ecart projete sur le maximum d'arrets releves.
+// Aucun temps de tour ne remplace un PIT et aucune valeur absente ne vaut zéro.
+const analyzerPitRankingCache=new Map();
+const analyzerPitRankingInFlight=new Set();
+let analyzerPitRankingContext='',analyzerPitRankingGeneration=0,analyzerPitRankingRun=false;
+function analyzerPitRankingKey(){
+ return `${String(state?.circuit_id||'')}|${String(state?.session_name||'')}|${String(state?.session_id||'')}`;
+}
+function analyzerPitRankingEnsureContext(){
+ const key=analyzerPitRankingKey();
+ if(key!==analyzerPitRankingContext){
+  analyzerPitRankingContext=key;analyzerPitRankingGeneration++;
+  analyzerPitRankingCache.clear();analyzerPitRankingInFlight.clear();
+ }
+ return key;
+}
+function analyzerPitRankingDurations(pits){
+ return (pits||[]).map(p=>{
+  // Pit time is the official Apex value, with in/out timestamps as a documented fallback.
+  const official=Number(p.pitTimeMs)||0;
+  const fallback=(Number(p.pitOutMs)||0)-(Number(p.pitInMs)||0);
+  return official>0?official:(fallback>0?fallback:NaN);
+ }).filter(ms=>Number.isFinite(ms)&&ms>0);
+}
+function analyzerPitRankingMetrics(driver){
+ const row=Number(driver?.apex_row)||0,item=analyzerPitRankingCache.get(row);
+ const durations=analyzerPitRankingDurations(item?.pits);
+ const total=durations.length?durations.reduce((a,b)=>a+b,0):NaN;
+ const average=durations.length?total/durations.length:NaN;
+ return {driver,total,average,last:durations.length?durations[0]:NaN,best:durations.length?Math.min(...durations):NaN,count:durations.length,loading:analyzerPitRankingInFlight.has(row)||!item,error:item?.error||''};
+}
+function analyzerPitRankingFetchStatus(){
+ const rows=(state.drivers||[]).filter(d=>Number(d.apex_row)>0&&Math.max(0,Number(d.pit_stops)||0)>0);
+ const loaded=rows.filter(d=>analyzerPitRankingCache.has(Number(d.apex_row))).length;
+ return `${loaded}/${rows.length} équipes avec arrêts chargées depuis Apex`;
+}
+async function analyzerPitRankingRefresh(){
+ if(analyzerRankingMode!=='pits'||analyzerPitRankingRun)return;
+ const context=analyzerPitRankingEnsureContext(),generation=analyzerPitRankingGeneration;
+ const drivers=(state.drivers||[]).filter(d=>Number(d.apex_row)>0);
+ const toLoad=drivers.filter(d=>{
+  const count=Math.max(0,Number(d.pit_stops)||0),row=Number(d.apex_row),entry=analyzerPitRankingCache.get(row);
+  return count>0&&!analyzerPitRankingInFlight.has(row)&&(!entry||entry.expected!==count&&Date.now()-entry.updated>2500||entry.error&&Date.now()-entry.updated>25000);
+ });
+ if(!toLoad.length)return;
+ analyzerPitRankingRun=true;
+ try{
+  // Séquentiel : le serveur Apex reste prioritaire pour le LIVE.
+  for(const driver of toLoad){
+   if(analyzerRankingMode!=='pits'||generation!==analyzerPitRankingGeneration)break;
+   const row=Number(driver.apex_row),expected=Math.max(0,Number(driver.pit_stops)||0);
+   analyzerPitRankingInFlight.add(row);
+   try{
+    const pits=await fetchAllApexTeamPits(row,'',null,expected);
+    if(generation!==analyzerPitRankingGeneration)break;
+    analyzerPitRankingCache.set(row,{pits,expected,updated:Date.now(),error:''});
+   }catch(error){
+    if(generation!==analyzerPitRankingGeneration)break;
+    analyzerPitRankingCache.set(row,{pits:[],expected,updated:Date.now(),error:String(error?.message||error)});
+   }finally{analyzerPitRankingInFlight.delete(row)}
+   if(generation===analyzerPitRankingGeneration&&analyzerRankingMode==='pits')renderAnalyzer();
+   await apexHistorySleep(60);
+  }
+ }finally{
+  analyzerPitRankingRun=false;
+  if(generation!==analyzerPitRankingGeneration)analyzerPitRankingInFlight.clear();
+ }
+}
+function analyzerPitRankingHeader(referenceStops=0){
+ // L'effectif de reference varie en direct avec le maximum d'arrets du plateau.
+ const label=referenceStops>0?`ÉCART PROJETÉ (${referenceStops})`:'ÉCART PROJETÉ';
+ return `<th>POS</th><th>IN</th><th>KART</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th>STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th title="Écart en secondes, extrapolé au nombre maximal d'arrêts du plateau">${label}</th>`;
+}
+function analyzerPitRankingRender(drivers){
+ const body=document.getElementById('analyzerTable'),head=document.getElementById('analyzerRankingHead');
+ if(!body||!head)return;
+ const rows=drivers.map(analyzerPitRankingMetrics).sort((a,b)=>{
+  const av=Number.isFinite(a.average)?a.average:Infinity,bv=Number.isFinite(b.average)?b.average:Infinity;
+  return av-bv||Number(a.driver?.pos||999)-Number(b.driver?.pos||999);
+ });
+ // Nmax = plus grand nombre d'arrets effectues sur le plateau (compteur Apex).
+ // Les PITS historiques sont charges sans modifier la priorite du live.
+ const referenceStops=Math.max(0,...rows.map(item=>Math.max(0,Number(item.driver?.pit_stops)||0,item.count||0)));
+ head.innerHTML=analyzerPitRankingHeader(referenceStops);
+ // Projeté = cumul reel + (Nmax - n) * moyenne = Nmax * moyenne.
+ // Le leader de reference est la meilleure moyenne, sans imposer que les equipes
+ // aient deja effectue le meme nombre d'arrets. POS reste trie par T.MOYEN.
+ const leaderAverage=rows.find(item=>Number.isFinite(item.average))?.average;
+ let position=0;
+ body.innerHTML=rows.map(item=>{
+  const d=item.driver,has=Number.isFinite(item.average),rank=has?++position:'—';
+  const time=ms=>Number.isFinite(ms)?formatApexPitDuration(Math.round(ms)):'—';
+  const projectedTotal=has?item.total+Math.max(0,referenceStops-item.count)*item.average:NaN;
+  const leaderProjected=Number.isFinite(leaderAverage)?referenceStops*leaderAverage:NaN;
+  const projectedGap=projectedTotal-leaderProjected;
+  const delta=has&&referenceStops>0&&Number.isFinite(projectedGap)?(projectedGap<50?'—':`+${(projectedGap/1000).toFixed(1)} s`):'—';
+  const followed=d.driver===state.followed_driver;
+  const waiting=item.loading?'Chargement…':item.error?'Erreur Apex':item.count?'—':'—';
+  const count=item.count?item.count:(item.loading?waiting:Math.max(0,Number(d.pit_stops)||0)||'—');
+  return `<tr class="${followed?'followed':''}" data-driver="${analyzerEscape(d.driver||'')}" onclick="followDriver(${JSON.stringify(d.driver).replace(/"/g,'&quot;')})"><td class="a-pos">${rank}</td><td class="a-pit-indicator">${analyzerPitIndicator(d)}</td><td>${analyzerEscape(validKartNumber(d)||d.apex||'—')}</td><td class="a-team" title="${analyzerEscape(d.driver)}">${analyzerEscape(d.driver)}</td><td><button type="button" class="analyzer-laps-btn" onclick="event.stopPropagation();openApexTeamPits(${Number(d.apex_row)||0})">STATS</button></td><td>${analyzerEscape(count)}</td><td class="pit-ranking-time">${time(item.last)}</td><td class="pit-ranking-best">${time(item.best)}</td><td class="a-average">${time(item.average)}</td><td class="pit-ranking-gap">${delta}</td></tr>`;
+ }).join('');
+}
+function openApexTeamPits(rowId){
+ if(!rowId)return;
+ apexHistorySelectedRowId=Number(rowId);apexHistorySelectedSession='';
+ const driver=(state.drivers||[]).find(d=>Number(d.apex_row)===Number(rowId));
+ const name=driver?.driver||`Équipe ${rowId}`,kart=`KART ${validKartNumber(driver)||driver?.apex||'—'}`;
+ for(const prefix of ['apexHistory','apexHistoryPits','apexHistoryPilots']){
+  const team=document.getElementById(prefix+'TeamName'),kartEl=document.getElementById(prefix+'TeamKart');
+  if(team)team.textContent=name;if(kartEl)kartEl.textContent=kart;
+ }
+ document.getElementById('apexHistoryModal')?.classList.add('show');
+ refreshApexHistorySessionSelect();
+ const selector=document.getElementById('apexHistoryPitsSessionSelect');if(selector)selector.value='';
+ showApexHistoryPanel('pits'); // utilise le panneau PITS Apex existant
+}
 function analyzerSyncRankingSortControl(rows=[]){
  const select=document.getElementById('analyzerSort');if(!select)return;
+ if(analyzerRankingMode==='pits'){
+  if(select.dataset.mode!=='pits'){select.innerHTML='<option value="pit_average">T.MOYEN STANDS</option>';select.dataset.mode='pits';}
+  select.value='pit_average';select.disabled=true;return;
+ }
  if(analyzerRankingMode!=='sectors'){
   const options=[['position','Position'],['average','T.MOYEN'],['track_desc','Tps. en piste'],['score','Note actuelle'],['stops','Passages']];
   const signature='general';
@@ -3938,12 +4060,12 @@ function renderAnalyzer(){
  const all=analyzerRows();
  analyzerSyncRankingSortControl(all);
  const sorted=all.slice().sort(analyzerSortComparator());const sectorCount=analyzerSectorRankingSessionCount(all);
- const generalBtn=document.getElementById('analyzerGeneralRankingBtn'),sectorBtn=document.getElementById('analyzerSectorRankingBtn'),rankingSubtitle=document.getElementById('analyzerRankingSubtitle');
- if(generalBtn)generalBtn.classList.toggle('active',analyzerRankingMode==='general');if(sectorBtn)sectorBtn.classList.toggle('active',analyzerRankingMode==='sectors');
+ const generalBtn=document.getElementById('analyzerGeneralRankingBtn'),sectorBtn=document.getElementById('analyzerSectorRankingBtn'),pitBtn=document.getElementById('analyzerPitRankingBtn'),rankingSubtitle=document.getElementById('analyzerRankingSubtitle');
+ if(generalBtn)generalBtn.classList.toggle('active',analyzerRankingMode==='general');if(sectorBtn)sectorBtn.classList.toggle('active',analyzerRankingMode==='sectors');if(pitBtn)pitBtn.classList.toggle('active',analyzerRankingMode==='pits');
  
- const rankingTable=document.querySelector('.analyzer-ranking-table');if(rankingTable){rankingTable.classList.toggle('general-ranking-mode',analyzerRankingMode==='general');rankingTable.classList.toggle('sector-ranking-mode',analyzerRankingMode==='sectors');}
- const rankingHead=document.getElementById('analyzerRankingHead');if(rankingHead&&analyzerRankingMode!=='sectors')rankingHead.innerHTML=analyzerGeneralRankingHeader();
- if(rankingSubtitle)rankingSubtitle.textContent=analyzerRankingMode==='sectors'?(sectorCount?`Meilleurs secteurs du relais en cours — référence équipe en petit — ${sectorCount} secteur${sectorCount>1?'s':''} détecté${sectorCount>1?'s':''}`:'Aucun secteur chronométré confirmé pour cette session Apex'):'Classement Apex enrichi : note actuelle et meilleure note historique par KV · durée en piste du relais en cours';
+ const rankingTable=document.querySelector('.analyzer-ranking-table');if(rankingTable){rankingTable.classList.toggle('general-ranking-mode',analyzerRankingMode==='general');rankingTable.classList.toggle('sector-ranking-mode',analyzerRankingMode==='sectors');rankingTable.classList.toggle('pit-ranking-mode',analyzerRankingMode==='pits');}
+ const rankingHead=document.getElementById('analyzerRankingHead');if(rankingHead&&analyzerRankingMode==='general')rankingHead.innerHTML=analyzerGeneralRankingHeader();
+ if(rankingSubtitle)rankingSubtitle.textContent=analyzerRankingMode==='pits'?`Classement des arrêts par moyenne cumulée · ${analyzerPitRankingFetchStatus()}`:analyzerRankingMode==='sectors'?(sectorCount?`Meilleurs secteurs du relais en cours — référence équipe en petit — ${sectorCount} secteur${sectorCount>1?'s':''} détecté${sectorCount>1?'s':''}`:'Aucun secteur chronométré confirmé pour cette session Apex'):'Classement Apex enrichi : note actuelle et meilleure note historique par KV · durée en piste du relais en cours';
  const followed=(state.drivers||[]).find(d=>d.driver===state.followed_driver)||state.followed||(state.drivers||[])[0]||null;
  const ownForecast=followed?analyzerForecastFor(followed):{};const stops=analyzerStopsInfo(followed);
  document.getElementById('analyzerFollowedName').textContent=followed?.driver||'—';
@@ -4020,6 +4142,11 @@ function renderAnalyzer(){
  if(analyzerRankingMode==='sectors'){
   analyzerRenderSectorRanking(all,sectorCount);
   analyzerRenderRankingProgressLines([]);
+ }else if(analyzerRankingMode==='pits'){
+  analyzerPitRankingEnsureContext();
+  analyzerPitRankingRender(all.map(x=>x.driver));
+  analyzerRenderRankingProgressLines([]);
+  void analyzerPitRankingRefresh();
  }else{
   const analyzerPreviousRows=typeof rankingCaptureRows==='function'?rankingCaptureRows(analyzerRankingBody):new Map();
   analyzerRankingBody.innerHTML=sorted.map(x=>{

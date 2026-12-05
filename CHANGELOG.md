@@ -1,4 +1,27 @@
-## V7.2.1900 — Gran Canaria : WebSocket 9183 (5 décembre 2026)
+## V7.2.1903 — CLASSEMENT STANDS : ÉCART PROJETÉ (5 décembre 2026)
+- La colonne ÉCART est renommée ÉCART PROJETÉ (N), avec N égal au plus grand nombre d'arrêts Apex actuellement signalés pour une équipe.
+- Chaque équipe est extrapolée à N arrêts : cumul des arrêts officiels connus + (N − arrêts connus) × moyenne cumulée de ses arrêts. Équivalent à N × temps moyen.
+- L'écart, en secondes et dixièmes, est mesuré face au meilleur cumul projeté du plateau. La référence et les écarts sont actualisés à chaque nouvel arrêt et chargement d'historique.
+- Le classement POS reste trié par le temps moyen ; tous les arrêts officiels, y compris les historiques, restent utilisés. Pas de changement au moteur Apex, au suivi KV, à Spotter ou à Velocity Lab.
+- Sans arrêt officiel disponible pour une équipe, affichage « — » (aucune projection inventée).
+- Si des équipes finissent avec le même nombre d'arrêts, l'écart projeté devient l'écart réel cumulé.
+
+## V7.2.1903 — CLASSEMENT STANDS : ÉCART CUMULÉ
+- La colonne ÉCART compare désormais la somme de toutes les durées des arrêts Apex de l’équipe avec la plus petite somme observée sur le plateau : Δ = cumul équipe − cumul minimal.
+- Affichage en secondes et dixièmes, signe +, — pour l’équipe ayant le plus petit cumul.
+- POS reste trié par le temps moyen aux stands ; DERNIER, MEILLEUR, T.MOYEN et STATS sont inchangés.
+- Attention : les cumuls sont bruts et peuvent comparer des équipes ayant effectué un nombre d’arrêts différent ; lire STANDS en parallèle.
+- Le chargement rétroactif des PITS Apex depuis le début de la course reste identique.
+
+## V7.2.1903 — CLASSEMENT STANDS (Analyzer)
+- Troisième onglet CLASSEMENT STANDS, trié automatiquement par moyenne des temps de pits Apex officiels.
+- Colonnes POS, IN, KART, ÉQUIPE/PILOTE, CHRONOS STATS, STANDS, DERNIER, MEILLEUR, T.MOYEN, ÉCART au P1 en secondes et dixièmes.
+- STATS ouvre directement PITS dans l’historique Apex existant ; pas de duplication du lecteur historique.
+- Récupération des arrêts antérieurs au démarrage Analyzer lors de la première ouverture du classement, puis mise à jour lors de nouveaux arrêts.
+- Requêtes de backfill séquentielles, uniquement lorsque ce classement est affiché, pour préserver la fraîcheur du live.
+- Équipes sans arrêt placées en fin de tableau et non classées, durées officielles formatées au millième.
+
+## V7.2.1903 — Gran Canaria : WebSocket 9183 (5 décembre 2026)
 
 - Port confirmé par l’utilisateur depuis Chrome DevTools : `wss://live-data.apex-timing.com:9183/`, handshake HTTP 101.
 - Endpoint enregistré directement dans le catalogue centralisé ; statut du circuit « testing » jusqu’à validation de la réception des données de course.

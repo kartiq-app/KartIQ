@@ -3230,3 +3230,19 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-live-karts-table .kartiq-score.red { color:#ff6475; }
 .analyzer-ranking-table .a-note.unknown,
 .analyzer-live-karts-table .kartiq-score.unknown { color:#798696; }
+
+/* V7.2.1903 — Classement stands : 10 colonnes distinctes des 16 colonnes live. */
+.analyzer-ranking-table.pit-ranking-mode{min-width:0!important;table-layout:fixed!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(1),.analyzer-ranking-table.pit-ranking-mode td:nth-child(1){width:4%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(2),.analyzer-ranking-table.pit-ranking-mode td:nth-child(2){width:4%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(3),.analyzer-ranking-table.pit-ranking-mode td:nth-child(3){width:6%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(4),.analyzer-ranking-table.pit-ranking-mode td:nth-child(4){width:32%!important;min-width:0!important;max-width:none!important;text-align:left!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(5),.analyzer-ranking-table.pit-ranking-mode td:nth-child(5){width:9%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(6),.analyzer-ranking-table.pit-ranking-mode td:nth-child(6){width:7%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(7),.analyzer-ranking-table.pit-ranking-mode td:nth-child(7){width:10%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(8),.analyzer-ranking-table.pit-ranking-mode td:nth-child(8){width:10%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(9),.analyzer-ranking-table.pit-ranking-mode td:nth-child(9){width:10%!important}
+.analyzer-ranking-table.pit-ranking-mode th:nth-child(10),.analyzer-ranking-table.pit-ranking-mode td:nth-child(10){width:8%!important}
+.analyzer-ranking-table.pit-ranking-mode .pit-ranking-best{color:#34d985;font-weight:800}
+.analyzer-ranking-table.pit-ranking-mode .pit-ranking-time{color:#f6cb63;font-weight:800}
+.analyzer-ranking-table.pit-ranking-mode .pit-ranking-gap{color:#d7e2f0;font-weight:700}

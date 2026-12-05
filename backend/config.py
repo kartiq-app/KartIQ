@@ -6,7 +6,7 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1900"
+APP_VERSION = "7.2.1903"
 APP_RELEASE_NAME = "GRAN CANARIA APEX 9183"
 
 
