@@ -1,3 +1,17 @@
+## V7.2.1900 — Gran Canaria : WebSocket 9183 (5 décembre 2026)
+
+- Port confirmé par l’utilisateur depuis Chrome DevTools : `wss://live-data.apex-timing.com:9183/`, handshake HTTP 101.
+- Endpoint enregistré directement dans le catalogue centralisé ; statut du circuit « testing » jusqu’à validation de la réception des données de course.
+- Surcharge Render facultative conservée si le port change.
+- Version et cache PWA synchronisés.
+
+## V7.2.1899 — Gran Canaria Karting (5 décembre 2026)
+
+- Ajout du circuit « Gran Canaria Karting » dans le catalogue centralisé, URL Apex fournie, fuseau `Atlantic/Canary`.
+- Port WebSocket du live Apex non vérifiable depuis les sources disponibles : URL de connexion laissée vide intentionnellement. Le circuit est affiché dans le sélecteur mais affiche CONFIG INCOMPLÈTE jusqu'à configuration, afin de ne pas faire croire à un live fonctionnel.
+- Déblocage sans nouveau déploiement : variable Render `VELOCITY_GRANCANARIA_WEBSOCKET_URL` avec l'adresse wss Apex vérifiée depuis les outils réseau du navigateur.
+- Version 7.2.1899 synchronisée avec manifest, service worker, pied de page et titre via `APP_VERSION`.
+
 ## V7.2.1898 — Ordre des notes Analyzer
 
 - Inversion de VELOCITY et PERF. LIVE dans le classement principal Analyzer, comme dans la carte KARTS.

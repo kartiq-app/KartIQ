@@ -2,11 +2,12 @@
 
 from pathlib import Path
 import json
+import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1898"
-APP_RELEASE_NAME = "VELOCITY LAB HISTORIQUE KV"
+APP_VERSION = "7.2.1900"
+APP_RELEASE_NAME = "GRAN CANARIA APEX 9183"
 
 
 def _circuit_sort_key(circuit):
@@ -23,6 +24,14 @@ def load_circuits():
         if not isinstance(circuits, list):
             raise ValueError("config/circuits.json doit contenir une liste")
         circuits = [c for c in circuits if isinstance(c, dict) and c.get("id") and c.get("name")]
+        # Connexion Gran Canaria intégrée au catalogue, surcharge Render facultative.
+        gc_ws_url = os.environ.get("VELOCITY_GRANCANARIA_WEBSOCKET_URL", "").strip()
+        if gc_ws_url.startswith("wss://live-data.apex-timing.com:"):
+            for circuit in circuits:
+                if circuit.get("id") == "grancanaria-karting":
+                    circuit["websocket_url"] = gc_ws_url
+                    circuit["status"] = "testing"
+                    break
         return sorted(circuits, key=_circuit_sort_key)
     except Exception:
         return [{

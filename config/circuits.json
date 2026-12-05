@@ -586,5 +586,17 @@
     "status": "testing",
     "notes": "Configuration fournie le 07/11/2026 ; connexion à confirmer pendant un live actif.",
     "timezone": "Europe/Paris"
+  },
+  {
+    "id": "grancanaria-karting",
+    "name": "Gran Canaria Karting",
+    "country": "Espagne",
+    "live_url": "https://live.apex-timing.com/grancanaria-karting/",
+    "websocket_url": "wss://live-data.apex-timing.com:9183/",
+    "session_request": "",
+    "status": "testing",
+    "notes": "Port WebSocket 9183 relevé le 05/12/2026 sur Chrome DevTools, handshake HTTP 101 confirmé. Flux applicatif et chronos à valider pendant une session active.",
+    "timezone": "Atlantic/Canary",
+    "location_label": "Gran Canaria, Îles Canaries"
   }
 ]
