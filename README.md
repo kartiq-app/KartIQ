@@ -1,12 +1,12 @@
-### V7.2.1903 — Gran Canaria WebSocket (5 décembre 2026)
+### V7.2.1907 — Gran Canaria WebSocket (5 décembre 2026)
 
 Endpoint Apex confirmé dans Chrome : `wss://live-data.apex-timing.com:9183/` (HTTP 101). Connexion directement configurée ; vérifier les données lors d’un live actif.
 
-### V7.2.1903 — Gran Canaria Karting (5 décembre 2026)
+### V7.2.1907 — Gran Canaria Karting (5 décembre 2026)
 
 Circuit ajouté au catalogue depuis le lien Apex fourni ; connexion live en attente du port WebSocket Apex. Configurable via `VELOCITY_GRANCANARIA_WEBSOCKET_URL` dans Render.
 
-### V7.2.1903 — Couleurs des notes KV unifiées (3 décembre 2026)
+### V7.2.1907 — Couleurs des notes KV unifiées (3 décembre 2026)
 
 - Rétablissement du code couleur Spotter (or ≥98, vert ≥90, orange ≥80, rouge <80 et gris si absent) pour PERF. LIVE et VELOCITY dans les deux tableaux Analyzer.
 - Notes provisoires toujours signalées par un astérisque ; aucune modification des seuils ni des calculs.

@@ -1,4 +1,40 @@
-## V7.2.1903 — CLASSEMENT STANDS : ÉCART PROJETÉ (5 décembre 2026)
+## V7.2.1907 — PITS reconstitués à partir des tours (5 décembre 2026)
+
+- Classement Stands : mode **officiel Apex** par défaut ; option « Inclure PITS reconstitués fiables ».
+- Pour les durées manquantes uniquement, consultation séquentielle des tours historiques Apex.
+- Reconstitution par médiane de la différence (tour de stand suivant moins durée PIT officielle) sur au moins cinq arrêts comparables de la même équipe, et contrôle de dispersion.
+- Provenance conservée : durée officielle inchangée, estimation distincte avec marque ≈ et commentaire de confiance.
+- Estimations atypiques montrées dans STATS mais non ajoutées automatiquement au classement.
+- Écart projeté et moyenne recalculés uniquement sur les durées incluses selon le mode choisi.
+- Pas de ralentissement du live : récupération historique séquentielle et uniquement si des PITS sans durée existent.
+
+## V7.2.1906 — Classement Stands : passages et arrêts chronométrés (5 décembre 2026)
+- STANDS reste le compteur de passages Apex, indépendamment de la présence d'une durée.
+- Dernier, meilleur et moyenne excluent les PITS sans durée officielle ; DERNIER vaut `—` si le dernier passage n'a pas de durée.
+- ÉCART PROJETÉ : référence = nombre maximal de PITS avec durée officielle, et non le nombre maximal de passages aux stands.
+- Écart = Nref × (moyenne équipe − meilleure moyenne du plateau), uniquement à partir des durées Apex officielles.
+- Indicateur ⚠ et infobulle mentionnant les passages et durées connues/inconnues, y compris si aucune durée n'est disponible.
+- Bandeau Analyzer précise la convention et les données manquantes.
+- Aucune estimation d'une durée absente à partir des horaires d'entrée/sortie ; aucun changement au live Apex ni au calcul des notes Velocity.
+- Version, titre, métadonnées et cache PWA synchronisés.
+
+## V7.2.1906 — PITS : NE PAS INVENTER DE DURÉE OFFICIELLE (5 décembre 2026)
+- Correctif de provenance : plus de temps PIT extrapolé à partir de `pitOutMs - pitInMs` lorsque `pitTimeMs` est absent dans Apex.
+- Onglet STATS/PITS : `—` pour une durée absente, conformément à Apex Timing.
+- Classement Stands : seules les durées PIT officielles positives entrent dans la moyenne et l'écart projeté.
+- STANDS conserve le nombre d'arrêts observés ; symbole ⚠ pour signaler des durées manquantes et une moyenne/projection provisoire (détail au survol).
+- DERNIER est le dernier arrêt chronologique réel : `—` si sa durée officielle manque (pas le dernier arrêt valide antérieur).
+- Exemples : PF Racing arrêt 7 affiché 1:07.629 par déduction alors qu'Apex n'affiche aucun PIT ; suppression de cette durée déduite.
+- Version et cache PWA synchronisés.
+
+## V7.2.1906 — CLASSEMENT STANDS : ÉCART PROJETÉ EN MINUTES (5 décembre 2026)
+- La colonne ÉCART PROJETÉ conserve son calcul sur le maximum d'arrêts du plateau ; seule la présentation évolue.
+- Moins d'une minute : `+14.8 s` ; à partir d'une minute : `+1:00.0`, `+2:16.8` (minutes:secondes.dixièmes).
+- Arrondi au dixième avant la conversion en minutes pour éviter `+0:60.0`.
+- Les arrêts Apex atypiquement courts restent inclus et ne sont pas corrigés sans preuve de leur invalidité.
+- Versions fenêtre, accueil, PWA et documentation synchronisées.
+
+## V7.2.1906 — CLASSEMENT STANDS : ÉCART PROJETÉ (5 décembre 2026)
 - La colonne ÉCART est renommée ÉCART PROJETÉ (N), avec N égal au plus grand nombre d'arrêts Apex actuellement signalés pour une équipe.
 - Chaque équipe est extrapolée à N arrêts : cumul des arrêts officiels connus + (N − arrêts connus) × moyenne cumulée de ses arrêts. Équivalent à N × temps moyen.
 - L'écart, en secondes et dixièmes, est mesuré face au meilleur cumul projeté du plateau. La référence et les écarts sont actualisés à chaque nouvel arrêt et chargement d'historique.
@@ -6,14 +42,14 @@
 - Sans arrêt officiel disponible pour une équipe, affichage « — » (aucune projection inventée).
 - Si des équipes finissent avec le même nombre d'arrêts, l'écart projeté devient l'écart réel cumulé.
 
-## V7.2.1903 — CLASSEMENT STANDS : ÉCART CUMULÉ
+## V7.2.1906 — CLASSEMENT STANDS : ÉCART CUMULÉ
 - La colonne ÉCART compare désormais la somme de toutes les durées des arrêts Apex de l’équipe avec la plus petite somme observée sur le plateau : Δ = cumul équipe − cumul minimal.
 - Affichage en secondes et dixièmes, signe +, — pour l’équipe ayant le plus petit cumul.
 - POS reste trié par le temps moyen aux stands ; DERNIER, MEILLEUR, T.MOYEN et STATS sont inchangés.
 - Attention : les cumuls sont bruts et peuvent comparer des équipes ayant effectué un nombre d’arrêts différent ; lire STANDS en parallèle.
 - Le chargement rétroactif des PITS Apex depuis le début de la course reste identique.
 
-## V7.2.1903 — CLASSEMENT STANDS (Analyzer)
+## V7.2.1906 — CLASSEMENT STANDS (Analyzer)
 - Troisième onglet CLASSEMENT STANDS, trié automatiquement par moyenne des temps de pits Apex officiels.
 - Colonnes POS, IN, KART, ÉQUIPE/PILOTE, CHRONOS STATS, STANDS, DERNIER, MEILLEUR, T.MOYEN, ÉCART au P1 en secondes et dixièmes.
 - STATS ouvre directement PITS dans l’historique Apex existant ; pas de duplication du lecteur historique.
@@ -21,7 +57,7 @@
 - Requêtes de backfill séquentielles, uniquement lorsque ce classement est affiché, pour préserver la fraîcheur du live.
 - Équipes sans arrêt placées en fin de tableau et non classées, durées officielles formatées au millième.
 
-## V7.2.1903 — Gran Canaria : WebSocket 9183 (5 décembre 2026)
+## V7.2.1906 — Gran Canaria : WebSocket 9183 (5 décembre 2026)
 
 - Port confirmé par l’utilisateur depuis Chrome DevTools : `wss://live-data.apex-timing.com:9183/`, handshake HTTP 101.
 - Endpoint enregistré directement dans le catalogue centralisé ; statut du circuit « testing » jusqu’à validation de la réception des données de course.

@@ -3578,11 +3578,12 @@ function analyzerSectorRankingHeader(sectorCount){
 function analyzerGeneralRankingHeader(){
  return '<th>POS</th><th>IN</th><th>KART</th><th>KV</th><th>VELOCITY</th><th>PERF. LIVE</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th>TOURS</th><th>STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th>ÉCART</th><th>PÉNA.</th><th>TPS. EN PISTE</th>';
 }
-// V7.2.1903 — Classement Stands : ecart projete sur le maximum d'arrets releves.
+// V7.2.1907 — Estimations PITS séparées des données officielles, opt-in.
 // Aucun temps de tour ne remplace un PIT et aucune valeur absente ne vaut zéro.
 const analyzerPitRankingCache=new Map();
 const analyzerPitRankingInFlight=new Set();
 let analyzerPitRankingContext='',analyzerPitRankingGeneration=0,analyzerPitRankingRun=false;
+let analyzerPitRankingIncludeEstimates=false;
 function analyzerPitRankingKey(){
  return `${String(state?.circuit_id||'')}|${String(state?.session_name||'')}|${String(state?.session_id||'')}`;
 }
@@ -3594,20 +3595,70 @@ function analyzerPitRankingEnsureContext(){
  }
  return key;
 }
+// Les estimations n'altèrent jamais pitTimeMs : provenance et fiabilité restent distinctes.
+function analyzerPitMedian(values){
+ const sorted=(values||[]).filter(Number.isFinite).slice().sort((a,b)=>a-b);
+ if(!sorted.length)return NaN;
+ const mid=Math.floor(sorted.length/2);
+ return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+}
+function analyzerPitReconstructMissing(pits,laps){
+ const lapByNumber=new Map((laps||[]).map(lap=>[Number(lap.lap),lap]));
+ const samples=[];
+ for(const pit of pits||[]){
+  const official=Number(pit.pitTimeMs),lap=lapByNumber.get(Number(pit.lap)+1);
+  if(!(official>0)||!(Number(lap?.lapTime)>0))continue;
+  const residual=Number(lap.lapTime)-official;
+  // Un tour de stand suit ici le tour de pit-in ; n'utiliser que les arrêts crédibles.
+  if(official>=30000&&residual>=30000&&residual<=180000)samples.push(residual);
+ }
+ const baseline=analyzerPitMedian(samples);
+ const deviations=samples.map(x=>Math.abs(x-baseline));
+ const mad=analyzerPitMedian(deviations);
+ const reliable=samples.length>=5&&Number.isFinite(baseline)&&Number.isFinite(mad)&&mad<=1600;
+ return (pits||[]).map(pit=>{
+  const result={...pit,estimatedPitTimeMs:NaN,estimatedConfidence:'',estimateDetail:''};
+  if(Number(pit.pitTimeMs)>0||!reliable)return result;
+  const lap=lapByNumber.get(Number(pit.lap)+1),total=Number(lap?.lapTime);
+  if(!(total>0))return result;
+  const estimated=Math.round(total-baseline);
+  if(estimated<20000||estimated>600000)return result;
+  // Un écart hors norme reste visible dans STATS mais non intégré au classement.
+  const unusual=estimated<Math.max(30000,analyzerPitMedian((pits||[]).map(p=>Number(p.pitTimeMs)).filter(x=>x>0))*0.65);
+  result.estimatedPitTimeMs=estimated;
+  result.estimatedConfidence=unusual?'atypique':samples.length>=7&&mad<=800?'haute':'modérée';
+  result.estimateDetail=`Estimation par tour ${Number(pit.lap)+1} : ${samples.length} PITS officiels de référence, correction médiane ${formatApexPitDuration(Math.round(baseline))}, dispersion médiane ${Math.round(mad)} ms.`;
+  return result;
+ });
+}
+function analyzerPitRankingUseEstimates(checked){
+ analyzerPitRankingIncludeEstimates=Boolean(checked);
+ renderAnalyzer();
+}
+function analyzerPitRankingEffectiveMs(p){
+ const official=Number(p?.pitTimeMs);
+ if(Number.isFinite(official)&&official>0)return official;
+ if(!analyzerPitRankingIncludeEstimates||p?.estimatedConfidence==='atypique')return NaN;
+ const estimated=Number(p?.estimatedPitTimeMs);
+ return Number.isFinite(estimated)&&estimated>0?estimated:NaN;
+}
 function analyzerPitRankingDurations(pits){
- return (pits||[]).map(p=>{
-  // Pit time is the official Apex value, with in/out timestamps as a documented fallback.
-  const official=Number(p.pitTimeMs)||0;
-  const fallback=(Number(p.pitOutMs)||0)-(Number(p.pitInMs)||0);
-  return official>0?official:(fallback>0?fallback:NaN);
- }).filter(ms=>Number.isFinite(ms)&&ms>0);
+ // Le mode officiel n'utilise que pitTimeMs ; le mode enrichi ajoute les estimations fiables issues des tours.
+ return (pits||[]).map(analyzerPitRankingEffectiveMs).filter(ms=>Number.isFinite(ms)&&ms>0);
 }
 function analyzerPitRankingMetrics(driver){
  const row=Number(driver?.apex_row)||0,item=analyzerPitRankingCache.get(row);
  const durations=analyzerPitRankingDurations(item?.pits);
  const total=durations.length?durations.reduce((a,b)=>a+b,0):NaN;
  const average=durations.length?total/durations.length:NaN;
- return {driver,total,average,last:durations.length?durations[0]:NaN,best:durations.length?Math.min(...durations):NaN,count:durations.length,loading:analyzerPitRankingInFlight.has(row)||!item,error:item?.error||''};
+ const recordedCount=Math.max(0,Number(driver?.pit_stops)||0,item?.pits?.length||0);
+ const officialCount=(item?.pits||[]).filter(p=>Number(p.pitTimeMs)>0).length;
+ const estimateCount=(item?.pits||[]).filter(p=>!(Number(p.pitTimeMs)>0)&&Number.isFinite(Number(p.estimatedPitTimeMs))&&Number(p.estimatedPitTimeMs)>0).length;
+ const includedEstimates=Math.max(0,durations.length-officialCount);
+ const missingCount=Math.max(0,recordedCount-durations.length);
+ // 'Dernier' must refer to the actual latest PIT, never a previous valid one.
+ const last=analyzerPitRankingEffectiveMs(item?.pits?.[0]);
+ return {driver,total,average,last,best:durations.length?Math.min(...durations):NaN,count:durations.length,officialCount,estimateCount,includedEstimates,recordedCount,missingCount,loading:analyzerPitRankingInFlight.has(row)||!item,error:item?.error||''};
 }
 function analyzerPitRankingFetchStatus(){
  const rows=(state.drivers||[]).filter(d=>Number(d.apex_row)>0&&Math.max(0,Number(d.pit_stops)||0)>0);
@@ -3620,7 +3671,7 @@ async function analyzerPitRankingRefresh(){
  const drivers=(state.drivers||[]).filter(d=>Number(d.apex_row)>0);
  const toLoad=drivers.filter(d=>{
   const count=Math.max(0,Number(d.pit_stops)||0),row=Number(d.apex_row),entry=analyzerPitRankingCache.get(row);
-  return count>0&&!analyzerPitRankingInFlight.has(row)&&(!entry||entry.expected!==count&&Date.now()-entry.updated>2500||entry.error&&Date.now()-entry.updated>25000);
+  return count>0&&!analyzerPitRankingInFlight.has(row)&&(!entry||entry.expected!==count&&Date.now()-entry.updated>2500||entry.error&&Date.now()-entry.updated>25000||entry.pits?.some(p=>!(Number(p.pitTimeMs)>0))&&Date.now()-entry.updated>90000);
  });
  if(!toLoad.length)return;
  analyzerPitRankingRun=true;
@@ -3631,8 +3682,17 @@ async function analyzerPitRankingRefresh(){
    const row=Number(driver.apex_row),expected=Math.max(0,Number(driver.pit_stops)||0);
    analyzerPitRankingInFlight.add(row);
    try{
-    const pits=await fetchAllApexTeamPits(row,'',null,expected);
+    let pits=await fetchAllApexTeamPits(row,'',null,expected);
     if(generation!==analyzerPitRankingGeneration)break;
+    if(pits.some(p=>!(Number(p.pitTimeMs)>0))){
+     // Les tours sont demandés uniquement pour les équipes ayant des durées manquantes.
+     // Une seule requête d'historique à la fois : aucun impact sur la cadence du live.
+     try{
+      const laps=await fetchAllApexTeamLaps(row,'',null,Math.max(0,Number(driver.laps)||0));
+      if(generation!==analyzerPitRankingGeneration)break;
+      pits=analyzerPitReconstructMissing(pits,laps);
+     }catch(err){console.warn('[Velocity][PITS][ESTIMATION] tours indisponibles',row,err)}
+    }
     analyzerPitRankingCache.set(row,{pits,expected,updated:Date.now(),error:''});
    }catch(error){
     if(generation!==analyzerPitRankingGeneration)break;
@@ -3646,10 +3706,20 @@ async function analyzerPitRankingRefresh(){
   if(generation!==analyzerPitRankingGeneration)analyzerPitRankingInFlight.clear();
  }
 }
+function analyzerPitRankingFormatProjectedGap(ms){
+ // Arrondir en dixièmes avant la conversion pour traiter correctement 59.95 s -> 1:00.0.
+ if(!Number.isFinite(ms)||ms<50)return '—';
+ const tenths=Math.round(ms/100);
+ if(tenths<600)return `+${(tenths/10).toFixed(1)} s`;
+ const minutes=Math.floor(tenths/600);
+ const rest=tenths%600;
+ const seconds=String(Math.floor(rest/10)).padStart(2,'0');
+ return `+${minutes}:${seconds}.${rest%10}`;
+}
 function analyzerPitRankingHeader(referenceStops=0){
  // L'effectif de reference varie en direct avec le maximum d'arrets du plateau.
  const label=referenceStops>0?`ÉCART PROJETÉ (${referenceStops})`:'ÉCART PROJETÉ';
- return `<th>POS</th><th>IN</th><th>KART</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th>STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th title="Écart en secondes, extrapolé au nombre maximal d'arrêts du plateau">${label}</th>`;
+ return `<th>POS</th><th>IN</th><th>KART</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th title="Nombre total de passages aux stands Apex ; ⚠ si certaines durées sont absentes">STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th title="Écart projeté sur ${referenceStops} arrêts avec durée officielle Apex (maximum du plateau). Estimations facultatives, clairement identifiées.">${label}</th>`;
 }
 function analyzerPitRankingRender(drivers){
  const body=document.getElementById('analyzerTable'),head=document.getElementById('analyzerRankingHead');
@@ -3658,9 +3728,10 @@ function analyzerPitRankingRender(drivers){
   const av=Number.isFinite(a.average)?a.average:Infinity,bv=Number.isFinite(b.average)?b.average:Infinity;
   return av-bv||Number(a.driver?.pos||999)-Number(b.driver?.pos||999);
  });
- // Nmax = plus grand nombre d'arrets effectues sur le plateau (compteur Apex).
- // Les PITS historiques sont charges sans modifier la priorite du live.
- const referenceStops=Math.max(0,...rows.map(item=>Math.max(0,Number(item.driver?.pit_stops)||0,item.count||0)));
+ // Nmax = plus grand nombre de PITS dont la durée officielle Apex est renseignée.
+ // Un passage sans durée officielle reste visible dans STANDS mais ne génère
+ // jamais un arrêt projeté fictif dans le nombre de référence.
+ const referenceStops=Math.max(0,...rows.map(item=>item.count||0));
  head.innerHTML=analyzerPitRankingHeader(referenceStops);
  // Projeté = cumul reel + (Nmax - n) * moyenne = Nmax * moyenne.
  // Le leader de reference est la meilleure moyenne, sans imposer que les equipes
@@ -3673,11 +3744,15 @@ function analyzerPitRankingRender(drivers){
   const projectedTotal=has?item.total+Math.max(0,referenceStops-item.count)*item.average:NaN;
   const leaderProjected=Number.isFinite(leaderAverage)?referenceStops*leaderAverage:NaN;
   const projectedGap=projectedTotal-leaderProjected;
-  const delta=has&&referenceStops>0&&Number.isFinite(projectedGap)?(projectedGap<50?'—':`+${(projectedGap/1000).toFixed(1)} s`):'—';
+  const delta=has&&referenceStops>0?analyzerPitRankingFormatProjectedGap(projectedGap):'—';
   const followed=d.driver===state.followed_driver;
   const waiting=item.loading?'Chargement…':item.error?'Erreur Apex':item.count?'—':'—';
-  const count=item.count?item.count:(item.loading?waiting:Math.max(0,Number(d.pit_stops)||0)||'—');
-  return `<tr class="${followed?'followed':''}" data-driver="${analyzerEscape(d.driver||'')}" onclick="followDriver(${JSON.stringify(d.driver).replace(/"/g,'&quot;')})"><td class="a-pos">${rank}</td><td class="a-pit-indicator">${analyzerPitIndicator(d)}</td><td>${analyzerEscape(validKartNumber(d)||d.apex||'—')}</td><td class="a-team" title="${analyzerEscape(d.driver)}">${analyzerEscape(d.driver)}</td><td><button type="button" class="analyzer-laps-btn" onclick="event.stopPropagation();openApexTeamPits(${Number(d.apex_row)||0})">STATS</button></td><td>${analyzerEscape(count)}</td><td class="pit-ranking-time">${time(item.last)}</td><td class="pit-ranking-best">${time(item.best)}</td><td class="a-average">${time(item.average)}</td><td class="pit-ranking-gap">${delta}</td></tr>`;
+  const count=item.recordedCount||(item.loading?waiting:'—');
+  const uncertain=item.missingCount>0&&!item.loading&&!item.error;
+  const qualityTitle=uncertain?`${item.recordedCount} passages, ${item.officialCount} durées officielles, ${item.estimateCount} estimation(s) reconstituées, ${item.includedEstimates} incluse(s). ${item.missingCount} durée(s) non utilisée(s).`:item.error?'Historique des stands non disponible : données non calculables.':'';
+  const qualityMark=uncertain?` <span class="pit-ranking-incomplete" title="${analyzerEscape(qualityTitle)}">⚠</span>`:'';
+  const estimateMark=item.includedEstimates?` <span class="pit-ranking-estimated" title="${analyzerEscape(qualityTitle)}">≈</span>`:'';
+  return `<tr class="${followed?'followed':''}" data-driver="${analyzerEscape(d.driver||'')}" onclick="followDriver(${JSON.stringify(d.driver).replace(/"/g,'&quot;')})"><td class="a-pos">${rank}</td><td class="a-pit-indicator">${analyzerPitIndicator(d)}</td><td>${analyzerEscape(validKartNumber(d)||d.apex||'—')}</td><td class="a-team" title="${analyzerEscape(d.driver)}">${analyzerEscape(d.driver)}</td><td><button type="button" class="analyzer-laps-btn" onclick="event.stopPropagation();openApexTeamPits(${Number(d.apex_row)||0})">STATS</button></td><td title="${analyzerEscape(qualityTitle)}">${analyzerEscape(count)}${qualityMark}</td><td class="pit-ranking-time">${item.includedEstimates&&Number(item.last)===Number(analyzerPitRankingCache.get(Number(d.apex_row))?.pits?.[0]?.estimatedPitTimeMs)?'≈ ':''}${time(item.last)}</td><td class="pit-ranking-best">${time(item.best)}${estimateMark}</td><td class="a-average" title="${analyzerEscape(qualityTitle)}">${time(item.average)}${estimateMark}</td><td class="pit-ranking-gap" title="${analyzerEscape(qualityTitle)}">${delta}${estimateMark}</td></tr>`;
  }).join('');
 }
 function openApexTeamPits(rowId){
@@ -4065,7 +4140,8 @@ function renderAnalyzer(){
  
  const rankingTable=document.querySelector('.analyzer-ranking-table');if(rankingTable){rankingTable.classList.toggle('general-ranking-mode',analyzerRankingMode==='general');rankingTable.classList.toggle('sector-ranking-mode',analyzerRankingMode==='sectors');rankingTable.classList.toggle('pit-ranking-mode',analyzerRankingMode==='pits');}
  const rankingHead=document.getElementById('analyzerRankingHead');if(rankingHead&&analyzerRankingMode==='general')rankingHead.innerHTML=analyzerGeneralRankingHeader();
- if(rankingSubtitle)rankingSubtitle.textContent=analyzerRankingMode==='pits'?`Classement des arrêts par moyenne cumulée · ${analyzerPitRankingFetchStatus()}`:analyzerRankingMode==='sectors'?(sectorCount?`Meilleurs secteurs du relais en cours — référence équipe en petit — ${sectorCount} secteur${sectorCount>1?'s':''} détecté${sectorCount>1?'s':''}`:'Aucun secteur chronométré confirmé pour cette session Apex'):'Classement Apex enrichi : note actuelle et meilleure note historique par KV · durée en piste du relais en cours';
+ if(rankingSubtitle&&analyzerRankingMode==='pits')rankingSubtitle.innerHTML=`<label class="pit-ranking-mode-toggle"><input type="checkbox" ${analyzerPitRankingIncludeEstimates?'checked':''} onchange="analyzerPitRankingUseEstimates(this.checked)"> Inclure PITS reconstitués fiables</label><span> ${analyzerPitRankingIncludeEstimates?'OFFICIEL + ESTIMÉ':'OFFICIEL UNIQUEMENT'} · ≈ = estimation · ⚠ = durée absente · ${analyzerEscape(analyzerPitRankingFetchStatus())}</span>`;
+ if(rankingSubtitle&&analyzerRankingMode!=='pits')rankingSubtitle.textContent=analyzerRankingMode==='pits'?'' :analyzerRankingMode==='sectors'?(sectorCount?`Meilleurs secteurs du relais en cours — référence équipe en petit — ${sectorCount} secteur${sectorCount>1?'s':''} détecté${sectorCount>1?'s':''}`:'Aucun secteur chronométré confirmé pour cette session Apex'):'Classement Apex enrichi : note actuelle et meilleure note historique par KV · durée en piste du relais en cours';
  const followed=(state.drivers||[]).find(d=>d.driver===state.followed_driver)||state.followed||(state.drivers||[])[0]||null;
  const ownForecast=followed?analyzerForecastFor(followed):{};const stops=analyzerStopsInfo(followed);
  document.getElementById('analyzerFollowedName').textContent=followed?.driver||'—';
@@ -4722,7 +4798,7 @@ function parseApexPitData(raw,rowId){
   const previous=chronological[index-1];
   pit.hour=formatApexPitClock(pit.pitInMs);
   pit.onTrack=formatApexPitClock(pit.trackTimeMs||Math.max(0,pit.pitInMs-(previous?.pitOutMs||0)));
-  pit.pitTime=pit.pitTimeMs?formatApexPitDuration(pit.pitTimeMs):(pit.pitOutMs>pit.pitInMs?formatApexPitDuration(pit.pitOutMs-pit.pitInMs):'—');
+  pit.pitTime=pit.pitTimeMs>0?formatApexPitDuration(pit.pitTimeMs):'—'; // Pas de durée officielle : ne pas inventer une durée à partir des horaires.
  });
  analyzerCacheOfficialPilotTotals(rowId,chronological,drivers,teamInfo);
  return chronological.sort((a,b)=>b.stop-a.stop);
@@ -5041,7 +5117,15 @@ async function loadApexTeamPits(rowId,sessionId=''){
  try{
   const pits=await fetchAllApexTeamPits(rowId,sessionId,status),sessionName=sessionId?(apexPreviousSessions.find(s=>s.id===sessionId)?.name||`Session ${sessionId}`):'Course en direct';
   if(status)status.textContent=`${pits.length} arrêt(s) chargé(s) — ${sessionName}`;
-  if(tbody)tbody.innerHTML=pits.length?pits.map(p=>`<tr><td>${p.stop}</td><td>${p.lap||'—'}</td><td>${analyzerEscape(p.hour||'—')}</td><td>${analyzerEscape(p.onTrack||'—')}</td><td class="pit-main">${analyzerEscape(p.pitTime||'—')}</td></tr>`).join(''):'<tr><td colspan="5">Aucun arrêt aux stands disponible pour cette équipe dans cette session.</td></tr>';
+  const stored=!sessionId?analyzerPitRankingCache.get(Number(rowId))?.pits:null;
+  const byStop=new Map((stored||[]).map(p=>[Number(p.stop),p]));
+  if(tbody)tbody.innerHTML=pits.length?pits.map(p=>{
+   const enriched=byStop.get(Number(p.stop)),est=Number(enriched?.estimatedPitTimeMs);
+   const estimated=!(Number(p.pitTimeMs)>0)&&Number.isFinite(est)&&est>0;
+   const value=estimated?`≈ ${formatApexPitDuration(est)}`:(p.pitTime||'—');
+   const tooltip=estimated?`${enriched.estimatedConfidence==='atypique'?'ATYPIQUE — non intégré au classement. ':''}${enriched.estimateDetail||''}`:'';
+   return `<tr><td>${p.stop}</td><td>${p.lap||'—'}</td><td>${analyzerEscape(p.hour||'—')}</td><td>${analyzerEscape(p.onTrack||'—')}</td><td class="pit-main ${estimated?'pit-ranking-estimated':''}" title="${analyzerEscape(tooltip)}">${analyzerEscape(value)}</td></tr>`;
+  }).join(''):'<tr><td colspan="5">Aucun arrêt aux stands disponible pour cette équipe dans cette session.</td></tr>';
  }catch(error){if(status)status.textContent=`Erreur : ${error.message}`;if(tbody)tbody.innerHTML='<tr><td colspan="5">Impossible de charger les arrêts aux stands.</td></tr>'}
 }
 
