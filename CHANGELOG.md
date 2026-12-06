@@ -1,3 +1,10 @@
+## V7.2.1908 — Recorder : progression historique et classements PITS terminés (6 décembre 2026)
+
+- Recorder : suivi de l’avancement Apex après chaque équipe (traitées / détectées, historiques complets, tours, PITS), état `partial` si la récupération est incomplète ; insertion SQL par lots de 40 tours et 60 secteurs historiques. Aucun accès navigateur nécessaire pour poursuivre la collecte.
+- Analyzer > CLASSEMENT STANDS : `STANDS` compte les arrêts avec entrée et sortie Apex ; les entrées non clôturées restent dans STATS mais sont exclues des moyennes, du meilleur/dernier et des projections.
+- Référence ÉCART PROJETÉ : maximum des arrêts terminés dans le plateau, distinct des durées exploitables ; reconstitutions exclusivement sur arrêts terminés.
+- Pas de changement du protocole WebSocket live ni du calcul des Velocity Scores.
+
 ## V7.2.1907 — PITS reconstitués à partir des tours (5 décembre 2026)
 
 - Classement Stands : mode **officiel Apex** par défaut ; option « Inclure PITS reconstitués fiables ».

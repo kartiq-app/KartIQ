@@ -1,3 +1,8 @@
+### V7.2.1908 — Recorder et classement Stands (6 décembre 2026)
+
+- Recorder : progression historique équipe par équipe (équipes traitées, historiques complets, tours, PITS), et écriture des tours (40) et secteurs (60) historiques par lots sans modifier le live.
+- Analyzer : arrêts terminés uniquement pour STANDS, référence des écarts projetés et calcul des durées. Entrées ouvertes affichées comme non clôturées dans STATS.
+
 ### V7.2.1907 — Gran Canaria WebSocket (5 décembre 2026)
 
 Endpoint Apex confirmé dans Chrome : `wss://live-data.apex-timing.com:9183/` (HTTP 101). Connexion directement configurée ; vérifier les données lors d’un live actif.

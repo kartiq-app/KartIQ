@@ -395,6 +395,7 @@ class RecorderStore:
             )""",
             "CREATE INDEX IF NOT EXISTS idx_velocity_frames_rec_time ON velocity_recorder_frames(recording_id, received_at_ms)",
             "CREATE INDEX IF NOT EXISTS idx_velocity_laps_rec_time ON velocity_recorder_laps(recording_id, received_at_ms)",
+            "CREATE INDEX IF NOT EXISTS idx_velocity_sectors_history_row ON velocity_recorder_sectors(recording_id,row_id,lap_number,sector,kind)",
             "CREATE INDEX IF NOT EXISTS idx_velocity_scores_rec_time ON velocity_recorder_scores(recording_id, received_at_ms)",
             "CREATE INDEX IF NOT EXISTS idx_velocity_scores_rec_row_relay ON velocity_recorder_scores(recording_id,row_id,relay_index,received_at_ms)",
             # V7.2.1791 — cache SCORE RELAIS Analyzer persistant. Sur Render/Postgres,
@@ -1039,6 +1040,69 @@ class RecorderStore:
                    pit_stops=COALESCE(excluded.pit_stops,velocity_recorder_laps.pit_stops),relay_index=COALESCE(excluded.relay_index,velocity_recorder_laps.relay_index)""", params)
             return existing is None
 
+    def upsert_historical_laps_batch(self, rid: str, laps: list[dict[str, Any]]) -> int:
+        """Upsert de 40 tours par commande SQL, sans altérer la provenance live.
+
+        Les lots bornés limitent les transactions/aller-retours de PostgreSQL
+        et rendent le chargement des longues courses plus rapide.
+        """
+        fields = (
+            "recording_id", "row_id", "lap_number", "received_at_ms", "team", "pilot", "kart",
+            "position", "lap_time", "lap_seconds", "sector_1", "sector_1_seconds",
+            "sector_2", "sector_2_seconds", "sector_3", "sector_3_seconds",
+            "pit_stops", "relay_index", "origin",
+        )
+        updates = (
+            "received_at_ms=velocity_recorder_laps.received_at_ms,"
+            "origin=velocity_recorder_laps.origin,"
+            "team=COALESCE(NULLIF(excluded.team,''),velocity_recorder_laps.team),"
+            "pilot=COALESCE(NULLIF(excluded.pilot,''),velocity_recorder_laps.pilot),"
+            "kart=COALESCE(NULLIF(excluded.kart,''),velocity_recorder_laps.kart),"
+            "position=COALESCE(excluded.position,velocity_recorder_laps.position),"
+            "lap_time=excluded.lap_time,lap_seconds=excluded.lap_seconds,"
+            "sector_1=COALESCE(excluded.sector_1,velocity_recorder_laps.sector_1),"
+            "sector_1_seconds=COALESCE(excluded.sector_1_seconds,velocity_recorder_laps.sector_1_seconds),"
+            "sector_2=COALESCE(excluded.sector_2,velocity_recorder_laps.sector_2),"
+            "sector_2_seconds=COALESCE(excluded.sector_2_seconds,velocity_recorder_laps.sector_2_seconds),"
+            "sector_3=COALESCE(excluded.sector_3,velocity_recorder_laps.sector_3),"
+            "sector_3_seconds=COALESCE(excluded.sector_3_seconds,velocity_recorder_laps.sector_3_seconds),"
+            "pit_stops=COALESCE(excluded.pit_stops,velocity_recorder_laps.pit_stops),"
+            "relay_index=COALESCE(excluded.relay_index,velocity_recorder_laps.relay_index)"
+        )
+        inserted = 0
+        for offset in range(0, len(laps), 40):
+            batch = laps[offset:offset + 40]
+            row_id = int(batch[0]["row_id"])
+            lap_numbers = sorted({int(lap["lap_number"]) for lap in batch})
+            with self._lock:
+                existing_rows = self._execute(
+                    "SELECT lap_number FROM velocity_recorder_laps "
+                    "WHERE recording_id=? AND row_id=? AND lap_number IN ("
+                    + ",".join("?" for _ in lap_numbers) + ")",
+                    (rid, row_id, *lap_numbers), fetchall=True,
+                ) or []
+                existing = {int(r["lap_number"]) for r in existing_rows}
+                values = []
+                for lap in batch:
+                    lap_number = int(lap["lap_number"])
+                    if lap_number not in existing:
+                        inserted += 1
+                        existing.add(lap_number)
+                    values.extend((rid, row_id, lap_number, lap["received_at_ms"],
+                                   lap.get("team"), lap.get("pilot"), lap.get("kart"),
+                                   lap.get("position"), lap.get("lap_time"), lap.get("lap_seconds"),
+                                   lap.get("sector_1"), lap.get("sector_1_seconds"),
+                                   lap.get("sector_2"), lap.get("sector_2_seconds"),
+                                   lap.get("sector_3"), lap.get("sector_3_seconds"),
+                                   lap.get("pit_stops"), lap.get("relay_index"), "backfill"))
+                self._execute(
+                    "INSERT INTO velocity_recorder_laps (" + ",".join(fields) + ") VALUES "
+                    + ",".join("(" + ",".join("?" for _ in fields) + ")" for _ in batch)
+                    + " ON CONFLICT(recording_id,row_id,lap_number) DO UPDATE SET " + updates,
+                    tuple(values),
+                )
+        return inserted
+
     def append_sector(self, rid: str, item: dict[str, Any]):
         self._execute(
             "INSERT INTO velocity_recorder_sectors(recording_id,row_id,lap_number,received_at_ms,team,kart,sector,value,seconds,kind) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -1056,6 +1120,48 @@ class RecorderStore:
             payload["kind"] = "history"
             self.append_sector(rid, payload)
             return True
+
+    def append_historical_sectors_batch(self, rid: str, items: list[dict[str, Any]]) -> int:
+        """Écrit jusqu'à 60 secteurs historiques en une requête SQL par lot.
+
+        Préserve la déduplication et la sémantique du code précédent sans
+        modifier la collecte live ni les secteurs historiques déjà stockés.
+        Les petits lots laissent le verrou SQL disponible entre écritures.
+        """
+        if not items:
+            return 0
+        inserted = 0
+        for offset in range(0, len(items), 60):
+            batch = items[offset:offset + 60]
+            row_id = int(batch[0]["row_id"])
+            lap_numbers = sorted({int(item["lap_number"]) for item in batch})
+            with self._lock:
+                existing_rows = self._execute(
+                    "SELECT lap_number,sector FROM velocity_recorder_sectors "
+                    "WHERE recording_id=? AND row_id=? AND kind='history' AND lap_number IN ("
+                    + ",".join("?" for _ in lap_numbers) + ")",
+                    (rid, row_id, *lap_numbers), fetchall=True,
+                ) or []
+                known = {(int(r["lap_number"]), int(r["sector"])) for r in existing_rows}
+                values = []
+                for item in batch:
+                    key = (int(item["lap_number"]), int(item["sector"]))
+                    if key in known:
+                        continue
+                    known.add(key)
+                    values.extend((rid, row_id, item["lap_number"], item["received_at_ms"],
+                                   item.get("team"), item.get("kart"), item["sector"],
+                                   item.get("value"), item.get("seconds"), "history"))
+                n = len(values) // 10
+                if n:
+                    self._execute(
+                        "INSERT INTO velocity_recorder_sectors"
+                        "(recording_id,row_id,lap_number,received_at_ms,team,kart,sector,value,seconds,kind) VALUES "
+                        + ",".join("(" + ",".join("?" for _ in range(10)) + ")" for _ in range(n)),
+                        tuple(values),
+                    )
+                    inserted += n
+        return inserted
 
     _PIT_OFFICIAL_FIELDS = (
         "pit_in_ms", "pit_out_ms", "pit_time_ms", "track_time_ms",
@@ -1592,6 +1698,9 @@ class DataRecorderWorker:
         self.backfill_total_pits = int(self.metadata.get("backfill_pits") or 0)
         self.backfill_total_sectors = int(self.metadata.get("backfill_sectors") or 0)
         self.backfill_syncing = False
+        self.backfill_rows_total = int(self.metadata.get("backfill_rows_total") or 0)
+        self.backfill_rows_done = int(self.metadata.get("backfill_rows_done") or 0)
+        self.backfill_current_row = int(self.metadata.get("backfill_current_row") or 0)
         self._hydrate_history()
 
     def _hydrate_history(self):
@@ -1833,6 +1942,9 @@ class DataRecorderWorker:
             "backfill_pits": self.backfill_total_pits,
             "backfill_sectors": self.backfill_total_sectors,
             "backfill_full_rows": sorted(self.backfill_full_rows),
+            "backfill_rows_total": self.backfill_rows_total,
+            "backfill_rows_done": self.backfill_rows_done,
+            "backfill_current_row": self.backfill_current_row,
             "backfill_error": error,
             "backfill_note": "Les tours historiques Apex n'incluent pas leur heure absolue de passage ; received_at_ms correspond à l'heure de récupération pour les lignes backfillées.",
         })
@@ -1919,6 +2031,8 @@ class DataRecorderWorker:
             bucket["pits"].sort(key=lambda item: int(item.get("lap") or 0))
 
             existing_laps = {int(x.get("lap") or 0): x for x in bucket.get("laps") or []}
+            historical_sectors = []
+            historical_laps = []
             for lap in history.get("laps") or []:
                 lap_no = int(lap.get("lap") or 0)
                 lap_ms = int(lap.get("lap_time") or 0)
@@ -1937,8 +2051,7 @@ class DataRecorderWorker:
                     "sector_3": _format_apex_ms(s3), "sector_3_seconds": s3 / 1000 if s3 > 0 else None,
                     "pit_stops": pit_stops, "relay_index": completed_stops + 1,
                 }
-                if self.store.upsert_lap(self.id, record, preserve_existing_timestamp=True):
-                    self.counters["laps"] += 1; new["laps"] += 1
+                historical_laps.append(record)
                 # A live lap retains its real passage timestamp and provenance.
                 # Apex backfill has *no absolute passage time*, so marking it
                 # prevents assigning old history to a newly created KV run.
@@ -1955,8 +2068,13 @@ class DataRecorderWorker:
                         "team": team_name, "kart": kart, "sector": sector,
                         "value": _format_apex_ms(value), "seconds": value / 1000,
                     }
-                    if self.store.append_historical_sector_once(self.id, sector_item):
-                        self.counters["sectors"] += 1; new["sectors"] += 1
+                    historical_sectors.append(sector_item)
+            new_laps = self.store.upsert_historical_laps_batch(self.id, historical_laps)
+            self.counters["laps"] += new_laps
+            new["laps"] += new_laps
+            new_sectors = self.store.append_historical_sectors_batch(self.id, historical_sectors)
+            self.counters["sectors"] += new_sectors
+            new["sectors"] += new_sectors
             bucket["laps"] = [existing_laps[k] for k in sorted(existing_laps) if k > 0]
 
             if full_complete and (history.get("laps") or history.get("pits")):
@@ -1981,12 +2099,16 @@ class DataRecorderWorker:
                 continue
 
             self.backfill_syncing = True
+            self.backfill_rows_total = len(rows)
+            self.backfill_rows_done = 0
+            self.backfill_current_row = 0
             self._save_backfill_metadata("syncing", None)
             errors = []
             changed = {"laps": 0, "pits": 0, "sectors": 0}
             for row in rows:
                 if self.stop_event.is_set():
                     break
+                self.backfill_current_row = row
                 full = row not in self.backfill_full_rows
                 try:
                     history, complete = self._fetch_apex_history_for_row(row, full=full)
@@ -1997,6 +2119,12 @@ class DataRecorderWorker:
                         changed[key] += delta[key]
                 except Exception as exc:
                     errors.append(f"r{row}: {exc}")
+                finally:
+                    # Visible en direct dans Velocity Lab ; progression sauvegardée
+                    # côté Render après chaque équipe, même si une requête échoue.
+                    self.backfill_rows_done += 1
+                    self.backfill_current_row = 0
+                    self._save_backfill_metadata("syncing", "; ".join(errors)[-500:] if errors else None)
                 self.stop_event.wait(.05)
 
             if changed["laps"] or changed["pits"] or changed["sectors"]:
@@ -2009,7 +2137,8 @@ class DataRecorderWorker:
                 if changed["laps"] or changed["pits"] or changed["sectors"]:
                     self._snapshot_scores(force=True)
                 self._persist_counters()
-            self._save_backfill_metadata("ready" if not errors else "partial", "; ".join(errors)[:500] if errors else None)
+            incomplete = any(row not in self.backfill_full_rows for row in rows)
+            self._save_backfill_metadata("partial" if errors or incomplete else "ready", "; ".join(errors)[:500] if errors else None)
 
             # Toutes les 5 minutes : une fenêtre courte suffit pour réparer les trous
             # éventuels dus à une coupure WebSocket. Une reconnexion réveille aussi

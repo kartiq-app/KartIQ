@@ -3602,6 +3602,10 @@ function analyzerPitMedian(values){
  const mid=Math.floor(sorted.length/2);
  return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
 }
+function analyzerPitIsClosed(p){
+ // Une entrée IN sans sortie ne constitue jamais un arrêt réalisé.
+ return Number(p?.pitOutMs)>Number(p?.pitInMs)&&Number(p?.pitInMs)>0;
+}
 function analyzerPitReconstructMissing(pits,laps){
  const lapByNumber=new Map((laps||[]).map(lap=>[Number(lap.lap),lap]));
  const samples=[];
@@ -3618,7 +3622,7 @@ function analyzerPitReconstructMissing(pits,laps){
  const reliable=samples.length>=5&&Number.isFinite(baseline)&&Number.isFinite(mad)&&mad<=1600;
  return (pits||[]).map(pit=>{
   const result={...pit,estimatedPitTimeMs:NaN,estimatedConfidence:'',estimateDetail:''};
-  if(Number(pit.pitTimeMs)>0||!reliable)return result;
+  if(!analyzerPitIsClosed(pit)||Number(pit.pitTimeMs)>0||!reliable)return result;
   const lap=lapByNumber.get(Number(pit.lap)+1),total=Number(lap?.lapTime);
   if(!(total>0))return result;
   const estimated=Math.round(total-baseline);
@@ -3636,6 +3640,7 @@ function analyzerPitRankingUseEstimates(checked){
  renderAnalyzer();
 }
 function analyzerPitRankingEffectiveMs(p){
+ if(!analyzerPitIsClosed(p))return NaN;
  const official=Number(p?.pitTimeMs);
  if(Number.isFinite(official)&&official>0)return official;
  if(!analyzerPitRankingIncludeEstimates||p?.estimatedConfidence==='atypique')return NaN;
@@ -3651,13 +3656,14 @@ function analyzerPitRankingMetrics(driver){
  const durations=analyzerPitRankingDurations(item?.pits);
  const total=durations.length?durations.reduce((a,b)=>a+b,0):NaN;
  const average=durations.length?total/durations.length:NaN;
- const recordedCount=Math.max(0,Number(driver?.pit_stops)||0,item?.pits?.length||0);
- const officialCount=(item?.pits||[]).filter(p=>Number(p.pitTimeMs)>0).length;
- const estimateCount=(item?.pits||[]).filter(p=>!(Number(p.pitTimeMs)>0)&&Number.isFinite(Number(p.estimatedPitTimeMs))&&Number(p.estimatedPitTimeMs)>0).length;
+ const all=item?.pits||[],completed=all.filter(analyzerPitIsClosed);
+ // Apex classe les arrêts achevés ; le dernier IN non clôturé reste hors classement.
+ const recordedCount=completed.length;
+ const officialCount=completed.filter(p=>Number(p.pitTimeMs)>0).length;
+ const estimateCount=completed.filter(p=>!(Number(p.pitTimeMs)>0)&&Number.isFinite(Number(p.estimatedPitTimeMs))&&Number(p.estimatedPitTimeMs)>0).length;
  const includedEstimates=Math.max(0,durations.length-officialCount);
  const missingCount=Math.max(0,recordedCount-durations.length);
- // 'Dernier' must refer to the actual latest PIT, never a previous valid one.
- const last=analyzerPitRankingEffectiveMs(item?.pits?.[0]);
+ const last=analyzerPitRankingEffectiveMs(completed[0]);
  return {driver,total,average,last,best:durations.length?Math.min(...durations):NaN,count:durations.length,officialCount,estimateCount,includedEstimates,recordedCount,missingCount,loading:analyzerPitRankingInFlight.has(row)||!item,error:item?.error||''};
 }
 function analyzerPitRankingFetchStatus(){
@@ -3671,7 +3677,7 @@ async function analyzerPitRankingRefresh(){
  const drivers=(state.drivers||[]).filter(d=>Number(d.apex_row)>0);
  const toLoad=drivers.filter(d=>{
   const count=Math.max(0,Number(d.pit_stops)||0),row=Number(d.apex_row),entry=analyzerPitRankingCache.get(row);
-  return count>0&&!analyzerPitRankingInFlight.has(row)&&(!entry||entry.expected!==count&&Date.now()-entry.updated>2500||entry.error&&Date.now()-entry.updated>25000||entry.pits?.some(p=>!(Number(p.pitTimeMs)>0))&&Date.now()-entry.updated>90000);
+  return count>0&&!analyzerPitRankingInFlight.has(row)&&(!entry||entry.expected!==count&&Date.now()-entry.updated>2500||entry.error&&Date.now()-entry.updated>25000||entry.pits?.some(p=>analyzerPitIsClosed(p)&&!(Number(p.pitTimeMs)>0))&&Date.now()-entry.updated>90000);
  });
  if(!toLoad.length)return;
  analyzerPitRankingRun=true;
@@ -3684,7 +3690,7 @@ async function analyzerPitRankingRefresh(){
    try{
     let pits=await fetchAllApexTeamPits(row,'',null,expected);
     if(generation!==analyzerPitRankingGeneration)break;
-    if(pits.some(p=>!(Number(p.pitTimeMs)>0))){
+    if(pits.some(p=>analyzerPitIsClosed(p)&&!(Number(p.pitTimeMs)>0))){
      // Les tours sont demandés uniquement pour les équipes ayant des durées manquantes.
      // Une seule requête d'historique à la fois : aucun impact sur la cadence du live.
      try{
@@ -3719,7 +3725,7 @@ function analyzerPitRankingFormatProjectedGap(ms){
 function analyzerPitRankingHeader(referenceStops=0){
  // L'effectif de reference varie en direct avec le maximum d'arrets du plateau.
  const label=referenceStops>0?`ÉCART PROJETÉ (${referenceStops})`:'ÉCART PROJETÉ';
- return `<th>POS</th><th>IN</th><th>KART</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th title="Nombre total de passages aux stands Apex ; ⚠ si certaines durées sont absentes">STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th title="Écart projeté sur ${referenceStops} arrêts avec durée officielle Apex (maximum du plateau). Estimations facultatives, clairement identifiées.">${label}</th>`;
+ return `<th>POS</th><th>IN</th><th>KART</th><th>ÉQUIPE / PILOTE</th><th>CHRONOS</th><th title="Nombre d’arrêts terminés selon Apex ; ⚠ si une durée manque sur un arrêt terminé">STANDS</th><th>DERNIER</th><th>MEILLEUR</th><th>T.MOYEN</th><th title="Écart projeté sur ${referenceStops} arrêts terminés (maximum du plateau). Estimations facultatives, clairement identifiées.">${label}</th>`;
 }
 function analyzerPitRankingRender(drivers){
  const body=document.getElementById('analyzerTable'),head=document.getElementById('analyzerRankingHead');
@@ -3728,10 +3734,9 @@ function analyzerPitRankingRender(drivers){
   const av=Number.isFinite(a.average)?a.average:Infinity,bv=Number.isFinite(b.average)?b.average:Infinity;
   return av-bv||Number(a.driver?.pos||999)-Number(b.driver?.pos||999);
  });
- // Nmax = plus grand nombre de PITS dont la durée officielle Apex est renseignée.
- // Un passage sans durée officielle reste visible dans STANDS mais ne génère
- // jamais un arrêt projeté fictif dans le nombre de référence.
- const referenceStops=Math.max(0,...rows.map(item=>item.count||0));
+ // La référence est le maximum des ARRÊTS TERMINÉS (OUT reconnu) sur le plateau.
+ // Durées manquantes : la moyenne exploitable projette leur contribution.
+ const referenceStops=Math.max(0,...rows.map(item=>item.recordedCount||0));
  head.innerHTML=analyzerPitRankingHeader(referenceStops);
  // Projeté = cumul reel + (Nmax - n) * moyenne = Nmax * moyenne.
  // Le leader de reference est la meilleure moyenne, sans imposer que les equipes
@@ -3749,10 +3754,10 @@ function analyzerPitRankingRender(drivers){
   const waiting=item.loading?'Chargement…':item.error?'Erreur Apex':item.count?'—':'—';
   const count=item.recordedCount||(item.loading?waiting:'—');
   const uncertain=item.missingCount>0&&!item.loading&&!item.error;
-  const qualityTitle=uncertain?`${item.recordedCount} passages, ${item.officialCount} durées officielles, ${item.estimateCount} estimation(s) reconstituées, ${item.includedEstimates} incluse(s). ${item.missingCount} durée(s) non utilisée(s).`:item.error?'Historique des stands non disponible : données non calculables.':'';
+  const qualityTitle=uncertain?`${item.recordedCount} arrêts terminés, ${item.officialCount} durées officielles, ${item.estimateCount} estimation(s) reconstituées, ${item.includedEstimates} incluse(s). ${item.missingCount} durée(s) non utilisée(s).`:item.error?'Historique des stands non disponible : données non calculables.':'';
   const qualityMark=uncertain?` <span class="pit-ranking-incomplete" title="${analyzerEscape(qualityTitle)}">⚠</span>`:'';
   const estimateMark=item.includedEstimates?` <span class="pit-ranking-estimated" title="${analyzerEscape(qualityTitle)}">≈</span>`:'';
-  return `<tr class="${followed?'followed':''}" data-driver="${analyzerEscape(d.driver||'')}" onclick="followDriver(${JSON.stringify(d.driver).replace(/"/g,'&quot;')})"><td class="a-pos">${rank}</td><td class="a-pit-indicator">${analyzerPitIndicator(d)}</td><td>${analyzerEscape(validKartNumber(d)||d.apex||'—')}</td><td class="a-team" title="${analyzerEscape(d.driver)}">${analyzerEscape(d.driver)}</td><td><button type="button" class="analyzer-laps-btn" onclick="event.stopPropagation();openApexTeamPits(${Number(d.apex_row)||0})">STATS</button></td><td title="${analyzerEscape(qualityTitle)}">${analyzerEscape(count)}${qualityMark}</td><td class="pit-ranking-time">${item.includedEstimates&&Number(item.last)===Number(analyzerPitRankingCache.get(Number(d.apex_row))?.pits?.[0]?.estimatedPitTimeMs)?'≈ ':''}${time(item.last)}</td><td class="pit-ranking-best">${time(item.best)}${estimateMark}</td><td class="a-average" title="${analyzerEscape(qualityTitle)}">${time(item.average)}${estimateMark}</td><td class="pit-ranking-gap" title="${analyzerEscape(qualityTitle)}">${delta}${estimateMark}</td></tr>`;
+  return `<tr class="${followed?'followed':''}" data-driver="${analyzerEscape(d.driver||'')}" onclick="followDriver(${JSON.stringify(d.driver).replace(/"/g,'&quot;')})"><td class="a-pos">${rank}</td><td class="a-pit-indicator">${analyzerPitIndicator(d)}</td><td>${analyzerEscape(validKartNumber(d)||d.apex||'—')}</td><td class="a-team" title="${analyzerEscape(d.driver)}">${analyzerEscape(d.driver)}</td><td><button type="button" class="analyzer-laps-btn" onclick="event.stopPropagation();openApexTeamPits(${Number(d.apex_row)||0})">STATS</button></td><td title="${analyzerEscape(qualityTitle)}">${analyzerEscape(count)}${qualityMark}</td><td class="pit-ranking-time">${item.includedEstimates&&Number(item.last)===Number((analyzerPitRankingCache.get(Number(d.apex_row))?.pits||[]).find(analyzerPitIsClosed)?.estimatedPitTimeMs)?'≈ ':''}${time(item.last)}</td><td class="pit-ranking-best">${time(item.best)}${estimateMark}</td><td class="a-average" title="${analyzerEscape(qualityTitle)}">${time(item.average)}${estimateMark}</td><td class="pit-ranking-gap" title="${analyzerEscape(qualityTitle)}">${delta}${estimateMark}</td></tr>`;
  }).join('');
 }
 function openApexTeamPits(rowId){
@@ -5121,9 +5126,10 @@ async function loadApexTeamPits(rowId,sessionId=''){
   const byStop=new Map((stored||[]).map(p=>[Number(p.stop),p]));
   if(tbody)tbody.innerHTML=pits.length?pits.map(p=>{
    const enriched=byStop.get(Number(p.stop)),est=Number(enriched?.estimatedPitTimeMs);
-   const estimated=!(Number(p.pitTimeMs)>0)&&Number.isFinite(est)&&est>0;
-   const value=estimated?`≈ ${formatApexPitDuration(est)}`:(p.pitTime||'—');
-   const tooltip=estimated?`${enriched.estimatedConfidence==='atypique'?'ATYPIQUE — non intégré au classement. ':''}${enriched.estimateDetail||''}`:'';
+   const closed=analyzerPitIsClosed(p);
+   const estimated=closed&&!(Number(p.pitTimeMs)>0)&&Number.isFinite(est)&&est>0;
+   const value=!closed?'NON CLÔTURÉ':estimated?`≈ ${formatApexPitDuration(est)}`:(p.pitTime||'—');
+   const tooltip=!closed?'Entrée sans sortie enregistrée par Apex : non comptabilisée.':estimated?`${enriched.estimatedConfidence==='atypique'?'ATYPIQUE — non intégré au classement. ':''}${enriched.estimateDetail||''}`:'';
    return `<tr><td>${p.stop}</td><td>${p.lap||'—'}</td><td>${analyzerEscape(p.hour||'—')}</td><td>${analyzerEscape(p.onTrack||'—')}</td><td class="pit-main ${estimated?'pit-ranking-estimated':''}" title="${analyzerEscape(tooltip)}">${analyzerEscape(value)}</td></tr>`;
   }).join(''):'<tr><td colspan="5">Aucun arrêt aux stands disponible pour cette équipe dans cette session.</td></tr>';
  }catch(error){if(status)status.textContent=`Erreur : ${error.message}`;if(tbody)tbody.innerHTML='<tr><td colspan="5">Impossible de charger les arrêts aux stands.</td></tr>'}

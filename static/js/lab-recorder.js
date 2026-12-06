@@ -50,13 +50,17 @@ function renderStorage(storage){
 function backfillHtml(rec){
  const info=rec?.metadata||{},status=String(info.backfill_status||''),laps=Number(info.backfill_laps)||0,pits=Number(info.backfill_pits)||0;
  if(!status&&!laps&&!pits)return '';
+ const total=Math.max(0,Number(info.backfill_rows_total)||0),done=Math.min(total,Math.max(0,Number(info.backfill_rows_done)||0));
+ const fullRows=Array.isArray(info.backfill_full_rows)?info.backfill_full_rows.length:0;
+ const pct=total?Math.round(done/total*100):0;
  let label='HISTORIQUE APEX';let detail='';let cls='ready';
- if(status==='syncing'){detail='Synchronisation des tours précédents en cours…';cls='syncing'}
+ if(status==='syncing'){detail=`${done}/${total||'?'} équipes traitées · ${fmtInt(laps)} tours · ${fmtInt(pits)} événements PITS · ${fullRows} historique(s) complet(s)`;cls='syncing'}
  else if(status==='waiting-live'){detail='En attente de la grille Apex pour récupérer les tours précédents…';cls='waiting'}
- else if(status==='partial'){detail=`Rattrapage partiel · ${fmtInt(laps)} tour(s) récupéré(s)`;cls='partial'}
- else if(laps||pits){detail=`${fmtInt(laps)} ancien(s) tour(s) · ${fmtInt(pits)} événement(s) stands récupéré(s)`}
+ else if(status==='partial'){detail=`Rattrapage partiel · ${fullRows}/${total||'?'} historiques complets · ${fmtInt(laps)} tours` ;cls='partial'}
+ else if(laps||pits){detail=`${fullRows}/${total||'?'} historiques complets · ${fmtInt(laps)} ancien(s) tour(s) · ${fmtInt(pits)} événement(s) stands`}
  else detail='Historique vérifié · aucun tour antérieur à récupérer';
- return `<div class="velocity-recorder-backfill ${cls}"><span>${label}</span><b>${detail}</b></div>`;
+ const progress=total?`<div class="velocity-recorder-backfill-progress" role="progressbar" aria-label="Équipes examinées pendant cette passe" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><div style="width:${pct}%"></div></div><small>${done}/${total} équipes examinées (${pct} %) · ${fullRows} historique(s) complet(s)${status==='syncing'?' · traitement en cours':''}</small>`:'';
+ return `<div class="velocity-recorder-backfill ${cls}"><span>${label}</span><b>${detail}</b>${progress}</div>`;
 }
 function cardHtml(rec,active){
  const meta=statusMeta(rec.status),end=active?Date.now():(Number(rec.stopped_at_ms)||Date.now()),err=String(rec.last_error||'').trim();
