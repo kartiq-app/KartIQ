@@ -1,4 +1,18 @@
-## V7.2.1910 — Historique KV compact et TPS EN PISTE (9 décembre 2026)
+## V7.2.1912 — Correction KV par sélection Apex (9 décembre 2026)
+
+- Remplacement de la saisie manuelle du numéro de ligne par un menu déroulant natif alimenté par les équipes du live Apex (state.drivers).
+- Menu CORRIGER au niveau de l’affectation actuelle, à droite du nom, sans débordement.
+- Validation explicite avant mutation serveur ; l’identifiant apex:row est envoyé comme auparavant à /api/spotter-registry/confirm-transfer.
+- Anciennes affectations en lecture seule. Pas de modification des scores, des calculs ni du fonctionnement du Recorder.
+- Les options indisponibles lorsque le live Apex est vide ne sont pas inventées.
+
+## V7.2.1912 — Correction colonne TPS EN PISTE et action KV (9 décembre 2026)
+
+- Tableau KARTS : correction des largeurs et de la cellule historique colspan=6, afin de rendre réellement visible la sixième colonne TPS EN PISTE.
+- Dans le détail, bouton CORRIGER compact (28 px), à droite de la dernière affectation (équipe actuelle). Les affectations historiques sont en lecture seule : l’API de correction actuelle ne modifie que l’affectation courante.
+- Conservation de tous les moteurs de calcul/score et de la collecte Apex.
+
+## V7.2.1912 — Historique KV compact et TPS EN PISTE (9 décembre 2026)
 
 - Vue Analyzer > Karts : historique KV affiché dans une sous-ligne indépendante pleine largeur, jamais imbriqué dans la colonne KV.
 - Bouton « Corriger un transfert » compact de 28 px, sans débordement sur le kart suivant.
@@ -6,7 +20,7 @@
 - Conservation de l’ouverture des historiques et du défilement lors des rafraîchissements Apex. Aucun changement de calcul des notes ou du registre serveur.
 - Version, cache PWA et manifeste synchronisés.
 
-## V7.2.1910 — Karting Philippe Lavilledieu (9 décembre 2026)
+## V7.2.1912 — Karting Philippe Lavilledieu (9 décembre 2026)
 
 - Ajout de Karting Philippe Lavilledieu dans le catalogue alphabétique des circuits Velocity (Grande Piste 1 300 m).
 - Site Apex : `https://live.apex-timing.com/karting-lavilledieu/`.

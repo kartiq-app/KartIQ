@@ -3277,3 +3277,34 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .analyzer-karts-ranking-list .kv-history-score {flex-shrink:0;font-variant-numeric:tabular-nums;color:#c8d6e5}
 .analyzer-karts-ranking-list .kv-history-empty {color:#9aaec3;font-size:11px}
 .analyzer-karts-ranking-list .analyzer-live-karts-table .kv-transfer-action {display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:auto!important;max-width:100%;min-height:0!important;height:28px!important;margin:8px 0 0!important;padding:0 9px!important;border:1px solid #465d74;border-radius:5px;font-size:10px!important;line-height:1!important;white-space:nowrap;vertical-align:middle;position:static!important}
+
+/* V7.2.1912 — Restore 6th column: former positional selectors also matched colspan=6 history cells. */
+.analyzer-karts-ranking-list .analyzer-live-karts-table {width:100%!important;min-width:0!important;table-layout:fixed!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead th:nth-child(1),
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr.kv-main-row td:nth-child(1){width:13%!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead th:nth-child(2),
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr.kv-main-row td:nth-child(2){width:13%!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead th:nth-child(3),
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr.kv-main-row td:nth-child(3){width:9%!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead th:nth-child(4),
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr.kv-main-row td:nth-child(4){width:12%!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead th:nth-child(5),
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr.kv-main-row td:nth-child(5){width:36%!important;text-align:left!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table thead th:nth-child(6),
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr.kv-main-row td:nth-child(6){width:17%!important;text-align:center!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table tr.kv-history-detail-row > td[colspan="6"]{display:table-cell!important;width:auto!important;max-width:none!important;overflow:visible!important}
+.analyzer-karts-ranking-list .kv-history-right{display:inline-flex;align-items:center;gap:12px;flex-shrink:0}
+.analyzer-karts-ranking-list .analyzer-live-karts-table .kv-history-entry .kv-transfer-action{height:28px!important;margin:0!important;padding:0 10px!important;flex-shrink:0}
+.analyzer-karts-ranking-list .analyzer-live-karts-table .kv-track-time{white-space:nowrap!important}
+
+.analyzer-karts-ranking-list .kv-history-team{display:inline-flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+
+/* V7.2.1912 — Native Apex-team selection, right alongside the current KV assignment. */
+.analyzer-karts-ranking-list .kv-transfer-select{
+  box-sizing:border-box!important;flex:0 0 auto;min-height:0!important;height:28px!important;
+  max-width:min(170px,42vw);padding:0 22px 0 9px!important;margin:0!important;
+  border:1px solid #465d74;border-radius:5px;background:#1a2938;color:#e5edf6;
+  font-size:10px!important;font-weight:700;line-height:1!important;cursor:pointer;
+}
+.analyzer-karts-ranking-list .kv-transfer-select:focus-visible{outline:2px solid #f59a18;outline-offset:1px}
+.analyzer-karts-ranking-list .kv-history-team{display:inline-flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
