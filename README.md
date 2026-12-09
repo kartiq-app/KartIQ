@@ -1,4 +1,12 @@
-### V7.2.1909 — Karting Philippe Lavilledieu (9 décembre 2026)
+## V7.2.1910 — Historique KV compact et TPS EN PISTE (9 décembre 2026)
+
+- Vue Analyzer > Karts : historique KV affiché dans une sous-ligne indépendante pleine largeur, jamais imbriqué dans la colonne KV.
+- Bouton « Corriger un transfert » compact de 28 px, sans débordement sur le kart suivant.
+- Colonne « TPS EN PISTE » à droite d’« ÉQUIPE / PILOTE » : chronomètre du relais actuel en provenance d’Apex, ou tiret si absent ou aux stands.
+- Conservation de l’ouverture des historiques et du défilement lors des rafraîchissements Apex. Aucun changement de calcul des notes ou du registre serveur.
+- Version, cache PWA et manifeste synchronisés.
+
+### V7.2.1910 — Karting Philippe Lavilledieu (9 décembre 2026)
 
 - Ajout de Karting Philippe Lavilledieu dans le catalogue alphabétique des circuits Velocity (Grande Piste 1 300 m).
 - Site Apex : `https://live.apex-timing.com/karting-lavilledieu/`.

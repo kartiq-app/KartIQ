@@ -3254,3 +3254,26 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 .pit-ranking-mode-toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin-right:8px;font-weight:700;color:#e3e6ee}
 .pit-ranking-mode-toggle input{accent-color:#e68a32;cursor:pointer}
 .pit-ranking-estimated{color:#f2b569;font-weight:700}
+
+/* V7.2.1910 — KARTS: self-contained full-width history row; no spill into next kart. */
+.analyzer-karts-ranking-list .analyzer-live-karts-table { min-width:690px!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(1) { width:13%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(2) { width:13%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(3) { width:9%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(4) { width:12%!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(5) { width:37%!important;text-align:left!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table :is(th,td):nth-child(6) { width:16%!important;text-align:center!important; }
+.analyzer-karts-ranking-list .analyzer-live-karts-table tbody tr.kv-main-row {height:40px}
+.analyzer-karts-ranking-list .analyzer-live-karts-table .kv-track-time {font-variant-numeric:tabular-nums;font-weight:700;color:#cbd9ea}
+.analyzer-karts-ranking-list .analyzer-live-karts-table .kv-history-toggle {display:inline-flex;align-items:center;justify-content:flex-start;max-width:100%;height:28px;padding:2px 3px!important;border:0!important;background:transparent!important;color:#cbd7e8!important;box-shadow:none!important;font-size:12px!important;font-weight:800;white-space:nowrap;cursor:pointer}
+.analyzer-karts-ranking-list .analyzer-live-karts-table tr.kv-history-detail-row {height:auto!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table tr.kv-history-detail-row[hidden] {display:none!important}
+.analyzer-karts-ranking-list .analyzer-live-karts-table tr.kv-history-detail-row > td {width:100%!important;padding:0 12px 10px!important;overflow:visible!important;text-align:left!important;white-space:normal!important;background:#151e2a;border-bottom:1px solid #334357}
+.analyzer-karts-ranking-list .kv-history-panel {width:100%;box-sizing:border-box;min-width:0;padding:8px 10px;border-left:2px solid #e99118}
+.analyzer-karts-ranking-list .kv-history-heading {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:5px;font-size:11px;color:#c5d5e8}
+.analyzer-karts-ranking-list .kv-history-heading span {font-weight:400;color:#93a9c2}
+.analyzer-karts-ranking-list .kv-history-entries {display:grid;grid-template-columns:1fr;gap:0;max-width:100%}
+.analyzer-karts-ranking-list .kv-history-entry {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;padding:4px 2px!important;margin:0!important;font-size:11px;border-bottom:1px solid #28394c;white-space:normal;overflow-wrap:anywhere}
+.analyzer-karts-ranking-list .kv-history-score {flex-shrink:0;font-variant-numeric:tabular-nums;color:#c8d6e5}
+.analyzer-karts-ranking-list .kv-history-empty {color:#9aaec3;font-size:11px}
+.analyzer-karts-ranking-list .analyzer-live-karts-table .kv-transfer-action {display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:auto!important;max-width:100%;min-height:0!important;height:28px!important;margin:8px 0 0!important;padding:0 9px!important;border:1px solid #465d74;border-radius:5px;font-size:10px!important;line-height:1!important;white-space:nowrap;vertical-align:middle;position:static!important}

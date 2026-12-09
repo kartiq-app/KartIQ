@@ -6,8 +6,8 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1909"
-APP_RELEASE_NAME = "KARTING LAVILLEDIEU APEX 10163"
+APP_VERSION = "7.2.1910"
+APP_RELEASE_NAME = "KARTS KV HISTORIQUE COMPACT"
 
 
 def _circuit_sort_key(circuit):

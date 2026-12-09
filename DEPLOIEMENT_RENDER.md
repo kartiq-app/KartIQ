@@ -2,7 +2,7 @@
 
 > **Gran Canaria** : endpoint WebSocket intégré `wss://live-data.apex-timing.com:9183/` (handshake 101 confirmé le 05/12/2026). La variable `VELOCITY_GRANCANARIA_WEBSOCKET_URL` reste facultative en cas de changement du port. Réception effective des données à confirmer lors d’un live actif.
 
-> Version de livraison : **V7.2.1909** — code couleur KV harmonisé dans les deux tableaux Analyzer ; inclut Historique KV V1896.
+> Version de livraison : **V7.2.1910** — code couleur KV harmonisé dans les deux tableaux Analyzer ; inclut Historique KV V1896.
 
 > Version de livraison : **V7.2.1896** — correction onglet Historique KV dans le template Flask et filtrage visuel des collecteurs KV.
 

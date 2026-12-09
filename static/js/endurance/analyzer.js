@@ -1886,6 +1886,27 @@ async function analyzerConfirmKartTransfer(kv){
   analyzerKartsLastError='';analyzerRenderLiveKarts();
  }catch(error){window.alert(`Transfert non enregistré : ${String(error?.message||error)}`);void analyzerFetchLiveKarts();}
 }
+// V7.2.1910 — Keep KV history expansion stable while Apex updates the board.
+const analyzerExpandedKvHistories = new Set();
+function analyzerToggleKvHistory(kv){
+ const key=String(kv);
+ if(analyzerExpandedKvHistories.has(key))analyzerExpandedKvHistories.delete(key);
+ else analyzerExpandedKvHistories.add(key);
+ const host=document.getElementById('analyzerKartMarket');
+ const row=Array.from(host?.querySelectorAll('tr[data-kv-history-row]')||[]).find(el=>el.dataset.kvHistoryRow===key);
+ const button=Array.from(host?.querySelectorAll('button[data-kv-history-toggle]')||[]).find(el=>el.dataset.kvHistoryToggle===key);
+ const expanded=analyzerExpandedKvHistories.has(key);
+ if(row)row.hidden=!expanded;
+ if(button){button.setAttribute('aria-expanded',String(expanded));button.textContent=(expanded?'▾ ':'▸ ')+key;}
+}
+function analyzerKvLiveTrackTime(item){
+ // Only use the live Apex relay timer of the kart's CURRENT assigned team.
+ // Do not infer this duration from registry transfer timestamps.
+ const driver=item.assignedDriver;
+ if(!driver||driver.status==='pit')return '—';
+ const raw=String(driver.track_timer||'').trim();
+ return raw&&analyzerParseDuration(raw)!=null?raw:'—';
+}
 function analyzerRenderLiveKarts(){
  const host=document.getElementById('analyzerKartMarket');if(!host)return;
  const selectedCircuit=String(analyzerSessionCircuit()||'');
@@ -1900,7 +1921,7 @@ function analyzerRenderLiveKarts(){
   const history=Array.isArray(row.history)?row.history:[];
   const last=history.length?history[history.length-1]:null;
   const assignment=typeof window.velocityKartRegistryLiveAssignment==='function'?window.velocityKartRegistryLiveAssignment(String(kv)):null;
-  return {kv:String(kv),kart:assignment?.driver?(validKartNumber(assignment.driver)||assignment.driver.apex||row.autoApex||'—'):(row.autoApex||'—'),team:assignment?.team||last?.teamLabel||last?.team||'—',current,best,
+  return {kv:String(kv),kart:assignment?.driver?(validKartNumber(assignment.driver)||assignment.driver.apex||row.autoApex||'—'):(row.autoApex||'—'),team:assignment?.team||last?.teamLabel||last?.team||'—',assignedDriver:assignment?.driver||null,current,best,
    provisional:valid?Boolean(speed.provisional||row.autoProvisional):false,
    bestProvisional:Boolean(row.bestEver?.provisional),
    laps:valid?Number(speed.relayLaps)||0:0,history,trace:row.trace};
@@ -1916,7 +1937,11 @@ function analyzerRenderLiveKarts(){
    'Analyse en cours · données Apex reçues'):
    (snapshot?.kart_tracking_health_message||analyzerKartsLastError||'');
  const actionButtons=`<div class="analyzer-karts-actions"><button type="button" class="analyzer-karts-start ${starting?'is-starting':active?'is-active':health==='interrupted'?'is-interrupted':''}" aria-label="${analyzerEscape(label)}" ${(active||starting)?'disabled':''} onclick="analyzerActivateKartsCollection()">${active?'✓ ':''}${label}</button><button type="button" onclick="analyzerStopKartsCollection()" ${health==='inactive'?'disabled':''}>TERMINER LE SUIVI</button></div>${healthMessage?`<div class="analyzer-karts-health-message">${analyzerEscape(healthMessage)}</div>`:''}`;
- const markup=`<div class="analyzer-karts-status">${status}</div>${actionButtons}${rows.length?`<div class="analyzer-karts-ranking-list"><table class="analyzer-kartiq-table analyzer-live-karts-table"><thead><tr><th>VELOCITY</th><th>PERF. LIVE</th><th>KART</th><th>KV</th><th>ÉQUIPE / PILOTE</th></tr></thead><tbody>${rows.map(item=>`<tr><td class="kartiq-score ${analyzerKartRatingTone({value:item.best})}">${score(item.best)}${item.best!==null&&item.bestProvisional?'*':''}</td><td class="kartiq-score ${analyzerKartRatingTone({value:item.current})}">${score(item.current)}${item.current!==null&&item.provisional?'*':''}</td><td>${analyzerEscape(String(item.kart))}</td><td class="kartiq-kart"><details><summary>${analyzerEscape(item.kv)}</summary>${item.history.map((h,i)=>`<div class="kv-history-entry">${i+1}. ${analyzerEscape(h.teamLabel||h.team||'—')} · ${h.score==null?'—':analyzerEscape(Number(h.score).toFixed(1))}${h.scoreProvisional?'*':''}</div>`).join('')}<button type="button" class="kv-transfer-action" onclick="event.stopPropagation();analyzerConfirmKartTransfer('${analyzerEscape(item.kv)}')">CORRIGER UN TRANSFERT</button></details></td><td class="kartiq-team" title="${analyzerEscape(item.team)}">${analyzerEscape(item.team)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="analyzer-empty">Aucun KV observé. Démarrez le suivi pendant un live Apex.</div>'}<div class="analyzer-karts-note">Classement par meilleure note historique décroissante (VELOCITY). PERF. LIVE évolue avec les tours. Cliquez sur un KV pour consulter ses affectations et corriger un transfert. * Note provisoire.</div>`;
+ const markup=`<div class="analyzer-karts-status">${status}</div>${actionButtons}${rows.length?`<div class="analyzer-karts-ranking-list"><table class="analyzer-kartiq-table analyzer-live-karts-table"><thead><tr><th>VELOCITY</th><th>PERF. LIVE</th><th>KART</th><th>KV</th><th>ÉQUIPE / PILOTE</th><th>TPS EN PISTE</th></tr></thead><tbody>${rows.map(item=>{
+  const expanded=analyzerExpandedKvHistories.has(item.kv);
+  const history=item.history.map((h,i)=>`<div class="kv-history-entry"><span class="kv-history-team">${i+1}. ${analyzerEscape(h.teamLabel||h.team||'—')}</span><span class="kv-history-score">${h.score==null?'—':analyzerEscape(Number(h.score).toFixed(1))}${h.scoreProvisional?'*':''}</span></div>`).join('');
+  return `<tr class="kv-main-row"><td class="kartiq-score ${analyzerKartRatingTone({value:item.best})}">${score(item.best)}${item.best!==null&&item.bestProvisional?'*':''}</td><td class="kartiq-score ${analyzerKartRatingTone({value:item.current})}">${score(item.current)}${item.current!==null&&item.provisional?'*':''}</td><td>${analyzerEscape(String(item.kart))}</td><td class="kartiq-kart"><button type="button" class="kv-history-toggle" data-kv-history-toggle="${analyzerEscape(item.kv)}" aria-expanded="${expanded}" aria-label="Historique ${analyzerEscape(item.kv)}" onclick="analyzerToggleKvHistory('${analyzerEscape(item.kv)}')">${expanded?'▾ ':'▸ '}${analyzerEscape(item.kv)}</button></td><td class="kartiq-team" title="${analyzerEscape(item.team)}">${analyzerEscape(item.team)}</td><td class="kv-track-time">${analyzerEscape(analyzerKvLiveTrackTime(item))}</td></tr><tr class="kv-history-detail-row" data-kv-history-row="${analyzerEscape(item.kv)}" ${expanded?'':'hidden'}><td colspan="6"><div class="kv-history-panel"><div class="kv-history-heading"><strong>HISTORIQUE ${analyzerEscape(item.kv)}</strong><span>${item.history.length} affectation(s)</span></div><div class="kv-history-entries">${history||'<span class="kv-history-empty">Aucune affectation enregistrée.</span>'}</div><button type="button" class="kv-transfer-action" onclick="event.stopPropagation();analyzerConfirmKartTransfer('${analyzerEscape(item.kv)}')">CORRIGER UN TRANSFERT</button></div></td></tr>`;
+ }).join('')}</tbody></table></div>`:'<div class="analyzer-empty">Aucun KV observé. Démarrez le suivi pendant un live Apex.</div>'}<div class="analyzer-karts-note">Classement par meilleure note historique décroissante (VELOCITY). TPS EN PISTE indique la durée Apex du relais en cours, lorsque disponible. Cliquez sur un KV pour consulter les affectations et corriger un transfert. * Note provisoire.</div>`;
  if(analyzerKartsLastMarkup===markup&&host.querySelector('.analyzer-karts-status'))return;
  const list=host.querySelector('.analyzer-karts-ranking-list');
  const top=list?.scrollTop||0,left=list?.scrollLeft||0;
