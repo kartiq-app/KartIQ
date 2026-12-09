@@ -1,3 +1,12 @@
+### V7.2.1909 — Karting Philippe Lavilledieu (9 décembre 2026)
+
+- Ajout de Karting Philippe Lavilledieu dans le catalogue alphabétique des circuits Velocity (Grande Piste 1 300 m).
+- Site Apex : `https://live.apex-timing.com/karting-lavilledieu/`.
+- WebSocket relevé dans Chrome DevTools : `wss://live-data.apex-timing.com:10163/` (handshake HTTP 101).
+- Statut `testing` : bonne négociation WebSocket, mais réception effective des tours et événements non encore validée avec une course active.
+- Aucune modification du moteur live, Recorder, Analyzer ou Spotter ; KV et données de course isolés par identifiant de circuit.
+- Version harmonisée (backend, fenêtre, pied de page, cache PWA et manifeste).
+
 ### V7.2.1908 — Recorder et classement Stands (6 décembre 2026)
 
 - Recorder : progression historique équipe par équipe (équipes traitées, historiques complets, tours, PITS), et écriture des tours (40) et secteurs (60) historiques par lots sans modifier le live.

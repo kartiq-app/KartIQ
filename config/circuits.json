@@ -1,5 +1,16 @@
 [
   {
+    "id": "actua-karting",
+    "name": "Actua Karting",
+    "country": "France",
+    "live_url": "https://www.apex-timing.com/live-timing/actua/",
+    "websocket_url": "wss://live-data.apex-timing.com:7933/",
+    "session_request": "",
+    "status": "testing",
+    "notes": "Configuration fournie le 07/11/2026 ; connexion à confirmer pendant un live actif.",
+    "timezone": "Europe/Paris"
+  },
+  {
     "id": "brignoles-karting-loisir",
     "name": "Brignoles Karting Loisir",
     "country": "France",
@@ -135,6 +146,17 @@
     "location_source": "curated_weather_coordinates"
   },
   {
+    "id": "fun-kart-brissac",
+    "name": "Fun Kart Brissac",
+    "country": "France",
+    "live_url": "https://www.apex-timing.com/live-timing/fun-kart/",
+    "websocket_url": "wss://live-data.apex-timing.com:8753/",
+    "session_request": "",
+    "status": "testing",
+    "notes": "Configuration fournie le 07/11/2026 ; connexion à confirmer pendant un live actif.",
+    "timezone": "Europe/Paris"
+  },
+  {
     "id": "goodwill-karting",
     "name": "Goodwill Karting",
     "country": "Belgique",
@@ -163,6 +185,18 @@
     "timezone": "Europe/Paris",
     "location_label": "La Fosse aux Bœufs, Landes-le-Gaulois",
     "location_source": "curated_weather_coordinates"
+  },
+  {
+    "id": "grancanaria-karting",
+    "name": "Gran Canaria Karting",
+    "country": "Espagne",
+    "live_url": "https://live.apex-timing.com/grancanaria-karting/",
+    "websocket_url": "wss://live-data.apex-timing.com:9183/",
+    "session_request": "",
+    "status": "testing",
+    "notes": "Port WebSocket 9183 relevé le 05/12/2026 sur Chrome DevTools, handshake HTTP 101 confirmé. Flux applicatif et chronos à valider pendant une session active.",
+    "timezone": "Atlantic/Canary",
+    "location_label": "Gran Canaria, Îles Canaries"
   },
   {
     "id": "harbor-circuit-makuhari",
@@ -285,6 +319,19 @@
     "location_source": "curated_weather_coordinates"
   },
   {
+    "id": "karting-lavilledieu",
+    "name": "Karting Philippe Lavilledieu",
+    "country": "France",
+    "live_url": "https://live.apex-timing.com/karting-lavilledieu/",
+    "websocket_url": "wss://live-data.apex-timing.com:10163/",
+    "session_request": "",
+    "status": "testing",
+    "notes": "WebSocket 10163 relevé dans Chrome DevTools le 09/12/2026, handshake HTTP 101 confirmé. Réception des chronos et des événements à confirmer sur une session Apex active.",
+    "timezone": "Europe/Paris",
+    "location_label": "740 chemin de La Chance, 07170 Lavilledieu, Ardèche",
+    "location_source": "official_prefecture_2025"
+  },
+  {
     "id": "kartland",
     "name": "Kartland",
     "country": "France",
@@ -388,6 +435,17 @@
     "timezone": "Europe/Rome",
     "location_label": "Lignano Sabbiadoro / Precenicco",
     "location_source": "curated_weather_coordinates"
+  },
+  {
+    "id": "mrk-agadir",
+    "name": "MRK Agadir",
+    "country": "Maroc",
+    "live_url": "https://live.apex-timing.com/mrkagadir/",
+    "websocket_url": "wss://live-data.apex-timing.com:8023/",
+    "session_request": "",
+    "status": "testing",
+    "notes": "Configuration fournie le 07/11/2026 ; connexion à confirmer pendant un live actif.",
+    "timezone": "Africa/Casablanca"
   },
   {
     "id": "ouest-karting-essay",
@@ -553,50 +611,5 @@
     "timezone": "Europe/Paris",
     "location_label": "310 avenue de la Côte d'Argent, Biganos",
     "location_source": "curated_weather_coordinates"
-  },
-  {
-    "id": "mrk-agadir",
-    "name": "MRK Agadir",
-    "country": "Maroc",
-    "live_url": "https://live.apex-timing.com/mrkagadir/",
-    "websocket_url": "wss://live-data.apex-timing.com:8023/",
-    "session_request": "",
-    "status": "testing",
-    "notes": "Configuration fournie le 07/11/2026 ; connexion à confirmer pendant un live actif.",
-    "timezone": "Africa/Casablanca"
-  },
-  {
-    "id": "actua-karting",
-    "name": "Actua Karting",
-    "country": "France",
-    "live_url": "https://www.apex-timing.com/live-timing/actua/",
-    "websocket_url": "wss://live-data.apex-timing.com:7933/",
-    "session_request": "",
-    "status": "testing",
-    "notes": "Configuration fournie le 07/11/2026 ; connexion à confirmer pendant un live actif.",
-    "timezone": "Europe/Paris"
-  },
-  {
-    "id": "fun-kart-brissac",
-    "name": "Fun Kart Brissac",
-    "country": "France",
-    "live_url": "https://www.apex-timing.com/live-timing/fun-kart/",
-    "websocket_url": "wss://live-data.apex-timing.com:8753/",
-    "session_request": "",
-    "status": "testing",
-    "notes": "Configuration fournie le 07/11/2026 ; connexion à confirmer pendant un live actif.",
-    "timezone": "Europe/Paris"
-  },
-  {
-    "id": "grancanaria-karting",
-    "name": "Gran Canaria Karting",
-    "country": "Espagne",
-    "live_url": "https://live.apex-timing.com/grancanaria-karting/",
-    "websocket_url": "wss://live-data.apex-timing.com:9183/",
-    "session_request": "",
-    "status": "testing",
-    "notes": "Port WebSocket 9183 relevé le 05/12/2026 sur Chrome DevTools, handshake HTTP 101 confirmé. Flux applicatif et chronos à valider pendant une session active.",
-    "timezone": "Atlantic/Canary",
-    "location_label": "Gran Canaria, Îles Canaries"
   }
 ]
