@@ -595,11 +595,11 @@ function velocityKartScoreFiltered(raw){
  return raw.filter(v=>v.seconds>20&&v.seconds<400&&v.seconds<=limit);
 }
 function velocityKartScoreWindow(raw){
- if(raw.length<8)return null;
+ if(raw.length<5)return null;
  const clean=velocityKartScoreFiltered(raw);
- if(clean.length<8)return null;
- const best6=clean.map(v=>v.seconds).sort((a,b)=>a-b).slice(0,6);
- return {seconds:best6.reduce((a,b)=>a+b,0)/6,start:raw[0].serial,end:raw[raw.length-1].serial};
+ if(clean.length<5)return null;
+ const best3=clean.map(v=>v.seconds).sort((a,b)=>a-b).slice(0,3);
+ return {seconds:best3.reduce((a,b)=>a+b,0)/3,start:raw[0].serial,end:raw[raw.length-1].serial};
 }
 function velocityKartScoreEvaluate(profile){
  const recent=profile.recentRaw||[],win=velocityKartScoreWindow(recent.slice(-10));
@@ -612,9 +612,9 @@ function velocityKartScoreEvaluate(profile){
   if(profile.windows.some(w=>(w.end<best.start||w.start>best.end)&&Math.abs(w.seconds-best.seconds)<=best.seconds*0.003))profile.confirmed=true;
  }else{
   const clean=velocityKartScoreFiltered(recent.slice(-10));
-  // Estimation dès le premier tour valide ; le potentiel OFFICIEL conserve
-  // son seuil de 8 tours/6 meilleurs. Avant ce seuil, uniquement REC provisoire.
-  if(clean.length>=1){
+  // Estimation provisoire dès 2 tours propres ; le potentiel qualifié
+  // exige 5 tours et prend les 3 meilleurs des 5 derniers.
+  if(clean.length>=2){
    const count=Math.max(1,Math.ceil(clean.length*0.6));
    const fast=clean.map(v=>v.seconds).sort((a,b)=>a-b).slice(0,count);
    profile.recent=fast.reduce((a,b)=>a+b,0)/fast.length;

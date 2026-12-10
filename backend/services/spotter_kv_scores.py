@@ -32,14 +32,14 @@ def _filtered(samples):
 
 
 def _window(laps):
-    """Equivalent to client scoring: best six of last ten after 8 valid laps."""
+    """Equivalent to client scoring: best three of last five after 5 valid laps."""
     recent=_filtered(laps[-10:])
     # A relay score needs at least two clean, attributable laps. One lap is
     # insufficient for a meaningful provisional pace measurement.
     if len(recent) < 2:
         return None, True
-    if len(laps) >= 8 and len(recent) >= 8:
-        return sum(sorted(recent)[:6])/6, False
+    if len(laps) >= 5 and len(recent) >= 5:
+        return sum(sorted(recent)[:3])/3, False
     if not recent:
         return None, True
     chosen=sorted(recent)[:max(1,math.ceil(len(recent)*.6))]
@@ -102,7 +102,7 @@ def _evaluate(registry, teams, run_started):
         # Best-ever qualified potential across recorded windows. No consistency
         # penalty: this evaluates raw speed only.
         best=None
-        for end in range(8,len(combined)+1):
+        for end in range(5,len(combined)+1):
             window,provisional=_window(combined[max(0,end-10):end])
             if window is not None and not provisional:
                 best=window if best is None else min(best,window)

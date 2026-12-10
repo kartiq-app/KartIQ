@@ -910,6 +910,11 @@ function spotterRegistryAppend(kv,team,score=null,{source='spotter'}={}){
 function velocityKartIdentityForDriver(driver){
  const teamKey=spotterDriverKey(driver);
  if(!teamKey||!spotterRegistryReady||!spotterRegistryRunId)return null;
+ // A stale local registry or a changed scoring epoch must never identify a kart.
+ const scope=window.velocityKartServerScope||{};
+ if(String(scope.runId||'')!==String(spotterRegistryRunId)||
+    String(scope.epoch||'')!==String(spotterRegistryRunId)||
+    String(scope.circuitId||'')!==String(spotterCurrentCircuit()))return null;
  // The SQL registry for THIS run is the only source of KV identities.
  // A cached Quick Change assignment from a previous run is not proof.
  const registry=spotterState.kartRegistry||{};
@@ -941,7 +946,31 @@ function velocityKartIdentityForDriver(driver){
  const provisional=Object.entries(registry).find(([,row])=>
   row?.autoProvisional&&row.autoTeamKey===teamKey&&row.trace!=='interrupted');
  if(provisional)return {kv:String(provisional[0]),teamKey,verified:false,provisional:true};
+ // A few Apex session formats temporarily omit/renumber apex_row. In that case
+ // link ONLY a uniquely named current registry owner in the SAME SQL run.
+ // Never infer ownership from a physical Apex kart number or an old relay.
+ const label=spotterReliableIdentityLabel(driver);
+ if(label){
+  const live=(spotterLiveState()?.drivers||[]);
+  const duplicateLive=live.filter(d=>spotterReliableIdentityLabel(d)===label);
+  if(duplicateLive.length===1){
+   const matches=Object.entries(registry).filter(([,row])=>{
+    if(!row||row.trace==='interrupted'||row.trace==='superseded')return false;
+    const history=Array.isArray(row.history)?row.history:[];
+    const latest=history[history.length-1];
+    return latest&&spotterReliableIdentityLabel({driver:latest.teamLabel})===label;
+   });
+   if(matches.length===1){
+    const [kv,row]=matches[0];
+    return {kv:String(kv),teamKey,verified:!row.autoProvisional,provisional:!!row.autoProvisional};
+   }
+  }
+ }
  return null;
+}
+function spotterReliableIdentityLabel(driver){
+ const label=String(driver?.team||driver?.driver||driver?.name||'').trim();
+ return label&&label!=='—'&&!/^apex:\d+$/i.test(label)?label.toLocaleLowerCase():'';
 }
 window.velocityKartIdentityForDriver=velocityKartIdentityForDriver;
 // V1826 : une seule resolution de note pour le registre et Analyzer.
@@ -956,7 +985,7 @@ function velocityKartUnifiedRating(driver,rankings=null){
  const speed=row.speed||{};
  const reference=Number(speed.reference);
  const recent=Number(speed.recent);
- const current=speed.recent!=null&&speed.source==='server-recorder'&&Number.isFinite(reference)&&reference>0&&Number.isFinite(recent)
+ const current=speed.recent!=null&&speed.source==='server-recorder'&&String(speed.epoch||'')===String(spotterRegistryRunId)&&Number.isFinite(reference)&&reference>0&&Number.isFinite(recent)
   ?Math.round(Math.max(0,Math.min(100,100-1000*(recent/reference-1)))*10)/10:null;
  return {kv,value:current,provisional:current!==null&&Boolean(speed.provisional||row.autoProvisional)};
 }

@@ -2909,7 +2909,8 @@ function analyzerKartRankingNotes(driver){
  const kv=current?.kv;
  const registry=typeof spotterState!=='undefined'?spotterState?.kartRegistry:null;
  const row=kv&&registry?registry[String(kv)]:null;
- const best=row?.bestEver&&Number.isFinite(Number(row.bestEver.score))?Number(row.bestEver.score):null;
+ const best=row?.speed?.epoch===window.velocityKartServerScope?.epoch&&
+  row?.bestEver&&Number.isFinite(Number(row.bestEver.score))?Number(row.bestEver.score):null;
  return {kv:kv||null,current:current?.value??null,provisional:Boolean(current?.provisional),best,
   bestProvisional:Boolean(row?.bestEver?.provisional)};
 }
