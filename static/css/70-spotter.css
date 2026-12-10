@@ -2115,3 +2115,48 @@ body.spotter-drag-active .spotter-queue-card.available.spotter-draggable{
 .spotter-registry-grid .spotter-registry-unidentified td.spotter-registry-kv{color:#8391a5}
 .spotter-registry-live-hint{display:block;margin-top:4px;color:#8aa3b6;font-size:10px}
 .spotter-registry-rating.provisional{color:#d6e1ed;background:#2d3e51;border:1px dashed #5e82a2}
+
+
+/* V7.2.1914 — palette de chronometrage Apex Timing (captures du 10/12/2026).
+   Une amelioration est verte, un dernier tour non ameliore est jaune,
+   le record absolu de la session est rose; les autres meilleurs sont blancs.
+   Ce patch est purement visuel, sans alteration des calculs ou du live. */
+:root {
+  --apex-chrono-green: #00ff00;
+  --apex-chrono-yellow: #f7f700;
+  --apex-chrono-pink: #fb00fa;
+}
+/* Qualification, sprint, endurance et Analyzer : meme signification des chronos. */
+#qualifTable td.ranking-last.green,
+#sprintTable td.ranking-last.green,
+#enduranceQualifTable td.ranking-last.green,
+#enduranceLandscapeTable td:nth-child(6).green,
+#enduranceTable td:nth-child(6).green,
+.analyzer-ranking-table.general-ranking-mode td:nth-child(11).green,
+#qualifTable td.ranking-last.green,
+#sprintTable td.ranking-last.green { color:var(--apex-chrono-green)!important; }
+#qualifTable td.ranking-last.yellow,
+#sprintTable td.ranking-last.yellow,
+#enduranceQualifTable td.ranking-last.yellow,
+#enduranceLandscapeTable td:nth-child(6).yellow,
+#enduranceTable td:nth-child(6).yellow,
+.analyzer-ranking-table.general-ranking-mode td:nth-child(11).yellow { color:var(--apex-chrono-yellow)!important; }
+/* Meilleurs personnels ordinaires : neutres, sauf record absolu de la session. */
+#qualifTable td.ranking-best.green,
+#sprintTable td.ranking-best.green,
+#enduranceQualifTable td.ranking-best.green,
+#enduranceLandscapeTable td:nth-child(7).green,
+#enduranceTable td:nth-child(7).green,
+.analyzer-ranking-table.general-ranking-mode td:nth-child(12).green { color:#f7f7f8!important; }
+#qualifTable td.ranking-best.purple,
+#sprintTable td.ranking-best.purple,
+#enduranceQualifTable td.ranking-best.purple,
+#enduranceLandscapeTable td:nth-child(7).purple,
+#enduranceTable td:nth-child(7).purple,
+.analyzer-ranking-table.general-ranking-mode td:nth-child(12).purple { color:var(--apex-chrono-pink)!important; }
+/* Note Velocity verte : exactement le vert Apex, sans changer les seuils. */
+.analyzer-ranking-table .a-note.green,
+.analyzer-live-karts-table .kartiq-score.green,
+.analyzer-ranking-table .a-note.kart-potential.green,
+.spotter-registry-rating.green,
+.spotter-registry-grid .spotter-registry-entry em.green { color:var(--apex-chrono-green)!important; }

@@ -1,3 +1,7 @@
+## V7.2.1914 — Palette Apex Timing (10 décembre 2026)
+
+Harmonisation visuelle des chronos (vert / jaune / rose) dans les classements et de la couleur verte des notes Velocity. Aucun changement de calcul.
+
 ## V7.2.1913 — Correction KV par sélection Apex (9 décembre 2026)
 
 - Remplacement de la saisie manuelle du numéro de ligne par un menu déroulant natif alimenté par les équipes du live Apex (state.drivers).

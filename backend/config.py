@@ -6,7 +6,7 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1913"
+APP_VERSION = "7.2.1914"
 APP_RELEASE_NAME = "KV 5 TOURS ET LIAISON ANALYZER"
 
 

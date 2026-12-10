@@ -1,3 +1,10 @@
+## V7.2.1914 — Couleurs chronos et notes alignées sur Apex Timing (10 décembre 2026)
+
+- Dernier tour amélioré : vert Apex #00FF00 ; dernier tour non amélioré : jaune Apex #F7F700.
+- Record absolu de session : rose Apex #FB00FA ; autres meilleurs personnels : blanc neutre.
+- Notes Velocity dans la plage verte : même vert Apex ; autres catégories inchangées.
+- CSS uniquement, aucun changement des calculs ou du live.
+
 ## V7.2.1913 — Notes KV à 5 tours et correspondance Analyzer
 - Note KV stabilisée après 5 tours propres : 3 meilleurs des 5 derniers (serveur Recorder et fenêtre client alignés).
 - Notes provisoires dès 2 tours attribuables ; pas de note calculée avec un seul tour.
