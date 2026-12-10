@@ -44,6 +44,7 @@ const ANALYZER_MAX_SESSION_INDEX=10;
 let analyzerKartSort='none';
 let analyzerVelocityView='velocity';
 let analyzerKartsSnapshot=null;
+let analyzerKartsSnapshotReceivedAt=0;
 let analyzerKartsLastError='';
 let analyzerKartsTimer=null;
 let analyzerKartsLoading=false;
@@ -1849,8 +1850,8 @@ async function analyzerFetchLiveKarts(){
   const data=await response.json();
   if(!data?.ok)throw Error(data?.error||'Registre KV indisponible');
   if(String(data.circuit_id||'')!==String(analyzerSessionCircuit()||''))return;
-  analyzerKartsSnapshot=data;if(data.kart_tracking_health==='active')analyzerKartsLastError='';
- }catch(error){analyzerKartsLastError=String(error?.message||error);analyzerKartsSnapshot=null;}
+  analyzerKartsSnapshot=data;analyzerKartsSnapshotReceivedAt=Date.now();if(data.kart_tracking_health==='active')analyzerKartsLastError='';
+ }catch(error){analyzerKartsLastError=String(error?.message||error);analyzerKartsSnapshot=null;analyzerKartsSnapshotReceivedAt=0;}
  finally{analyzerKartsLoading=false;if(analyzerVelocityView==='karts')analyzerRenderLiveKarts()}
 }
 async function analyzerStopKartsCollection(){
@@ -2904,16 +2905,52 @@ function analyzerPhysicalKartRating(driver,providedRankings=null){
  return {kv:null,value:null,provisional:false};
 }
 // V7.2.1888 — a single KV identity and the persistent bestEver are shared with Spotter.
+// V7.2.1915 — The KARTS panel and the Live ranking must resolve the SAME
+// server-owned KV registry. The Spotter state can be a tick behind its SQL
+// snapshot after page reload; never infer a physical KV from an Apex kart no.
+// A unique exact CURRENT team name within the active run is required.
+function analyzerKvSqlSnapshotMatch(driver){
+ const snapshot=analyzerKartsSnapshot;
+ if(!snapshot||!snapshot.ok||String(snapshot.circuit_id||'')!==String(analyzerSessionCircuit()||'')||
+    !snapshot.run_id||String(snapshot.kart_scoring_epoch||'')!==String(snapshot.run_id)||
+    !analyzerKartsSnapshotReceivedAt||Date.now()-analyzerKartsSnapshotReceivedAt>15000)return null;
+ const normalize=value=>String(value||'').trim().normalize('NFC').toLocaleLowerCase();
+ const label=normalize(driver?.driver||driver?.team||driver?.name);
+ if(!label||label==='—')return null;
+ const live=(state?.drivers||[]).filter(d=>normalize(d?.driver||d?.team||d?.name)===label);
+ if(live.length!==1)return null; // Never guess if driver names repeat.
+ const matches=Object.entries(snapshot.registry||{}).filter(([,row])=>{
+  if(!row||row.trace==='interrupted'||row.trace==='superseded')return false;
+  const history=Array.isArray(row.history)?row.history:[];
+  const latest=history[history.length-1];
+  return latest&&normalize(latest.teamLabel||latest.team)===label;
+ });
+ if(matches.length!==1)return null;
+ const [kv,row]=matches[0];
+ const speed=row.speed||{};
+ const reference=Number(speed.reference), recent=Number(speed.recent);
+ const valid=speed.source==='server-recorder'&&String(speed.epoch||'')===String(snapshot.run_id)&&
+  speed.recent!=null&&Number.isFinite(reference)&&reference>0&&Number.isFinite(recent);
+ const current=valid?Math.round(Math.max(0,Math.min(100,100-1000*(recent/reference-1)))*10)/10:null;
+ const best=row.bestEver&&Number.isFinite(Number(row.bestEver.score))?Number(row.bestEver.score):null;
+ return {kv:String(kv),current,best,provisional:valid&&Boolean(speed.provisional||row.autoProvisional),
+  bestProvisional:Boolean(row.bestEver?.provisional)};
+}
 function analyzerKartRankingNotes(driver){
- const current=analyzerPhysicalKartRating(driver);
- const kv=current?.kv;
+ // Prefer the same fresh, race-scoped SQL snapshot used by the KARTS panel.
+ // Spotter remains the fallback for already-confirmed live assignments.
+ const sql=analyzerKvSqlSnapshotMatch(driver);
+ if(sql)return sql;
+ const rating=analyzerPhysicalKartRating(driver);
+ const kv=rating?.kv;
  const registry=typeof spotterState!=='undefined'?spotterState?.kartRegistry:null;
  const row=kv&&registry?registry[String(kv)]:null;
  const best=row?.speed?.epoch===window.velocityKartServerScope?.epoch&&
   row?.bestEver&&Number.isFinite(Number(row.bestEver.score))?Number(row.bestEver.score):null;
- return {kv:kv||null,current:current?.value??null,provisional:Boolean(current?.provisional),best,
+ return {kv:kv||null,current:rating?.value??null,provisional:Boolean(rating?.provisional),best,
   bestProvisional:Boolean(row?.bestEver?.provisional)};
 }
+
 function analyzerKartRankingNoteText(value,provisional){
  return value==null||!Number.isFinite(Number(value))?'—':Number(value).toFixed(1)+(provisional?'*':'');
 }

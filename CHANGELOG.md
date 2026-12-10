@@ -1,3 +1,9 @@
+## V7.2.1915 — Association des notes KV entre KARTS et Classement Live (10 décembre 2026)
+
+- Le classement Live utilise aussi le snapshot SQL récent servant à la carte KARTS.
+- Contrôles de circuit, epoch/run, fraicheur (15 s), identité exacte et unicité du nom actuel.
+- Aucun KV déduit du seul numéro Apex; aucune modification des transferts Quick Change ou des calculs de score.
+
 ## V7.2.1914 — Couleurs chronos et notes alignées sur Apex Timing (10 décembre 2026)
 
 - Dernier tour amélioré : vert Apex #00FF00 ; dernier tour non amélioré : jaune Apex #F7F700.

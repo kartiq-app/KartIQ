@@ -1,3 +1,7 @@
+## V7.2.1915 — Notes KV cohérentes entre les deux tableaux
+
+La carte KARTS et le classement Live peuvent désormais partager le snapshot SQL actif sur correspondance unique de l’équipe, sans déduire le KV du numéro Apex.
+
 ## V7.2.1914 — Palette Apex Timing (10 décembre 2026)
 
 Harmonisation visuelle des chronos (vert / jaune / rose) dans les classements et de la couleur verte des notes Velocity. Aucun changement de calcul.
