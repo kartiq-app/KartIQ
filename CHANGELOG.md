@@ -1,3 +1,17 @@
+## V7.2.1918 — RKO Anthoine Hubert : flux Ligue Karting IDF
+- Met a jour le live RKO depuis `crkart` vers `https://live.apex-timing.com/ligue-karting-idf/`.
+- WebSocket remplace : port 7803 vers 7363, observe en HTTP 101 dans les DevTools fournis par utilisateur le 12/12/2026.
+- ID du circuit `rko-anthoine-hubert` conserve ; aucun changement des enregistrements, scores, invitations, ou droits.
+- Acces public temporaire de V7.2.1917 conserve, a desactiver apres la course.
+- Le port est confirme par la capture mais la reception effective de chronos depuis Render reste a tester.
+
+## V7.2.1917 — Accès public après révocation (urgence)
+- Corrige le schéma `/api/access/me` pour le mode public.
+- Désactive l’écran de vérification des invitations pour les visiteurs publics.
+- Redirige les anciens liens `/invite/` et `/join/` vers l’accueil public.
+- Force la mise à jour du Service Worker/PWA depuis la version 1916.
+- Préserve les API administratives, les courses et la base de données.
+
 ## V7.2.1916 — MODE COURSE PUBLIC TEMPORAIRE
 
 - Mode public d'urgence **activé par défaut dans cette archive**, sans connexion Gmail pour consulter le live. Attention : l'URL est accessible publiquement.

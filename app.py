@@ -458,6 +458,9 @@ def _current_workspace_id(create=True):
     if _velocity_is_authorized():
         workspace = _workspace_for_authorized_email(create=create)
         return str((workspace or {}).get("id") or LEGACY_WORKSPACE_ID)
+    if VELOCITY_EMERGENCY_PUBLIC:
+        # Never resolve a revoked paired device through SQL on the public live path.
+        return "PUBLIC-EMERGENCY"
     grant = _velocity_access_grant()
     if grant:
         # V1848: one private runtime per invitation. Selecting another circuit
@@ -1799,7 +1802,10 @@ def activate_access_grant():
 @app.get("/api/access/me")
 def access_me():
     if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized():
-        return jsonify(ok=True, admin=False, public=True, modes=sorted(VELOCITY_ACCESS_MODES))
+        return jsonify(ok=True, admin=False, public=True, modes=sorted(VELOCITY_ACCESS_MODES),
+                       access={"id":"PUBLIC-EMERGENCY","name":"Accès course public",
+                               "modes":sorted(VELOCITY_ACCESS_MODES),"workspace_id":"PUBLIC-EMERGENCY",
+                               "expires_at_ms":4102444800000})
     if _velocity_is_authorized():
         return jsonify(ok=True, admin=True, modes=sorted(VELOCITY_ACCESS_MODES))
     grant = _velocity_access_grant()
@@ -1814,6 +1820,8 @@ def velocity_private_access_guard():
     if path in ("/login", "/auth/google", "/auth/google/callback", "/logout", "/favicon.ico",
                 "/static/manifest.json") or path.startswith(("/static/icons/", "/static/auth/")):
         return None
+    if VELOCITY_EMERGENCY_PUBLIC and (path.startswith("/join/") or path.startswith("/invite/")):
+        return redirect("/", code=302)
     if path.startswith("/join/") or path.startswith("/api/pilot-access") or path.startswith("/api/race-access/"):
         # Explicitly retire the entire Velocity Pilote and historical /join role system.
         return ("Ancien lien Velocity désactivé. Demandez une invitation Accès Velocity.", 410)
@@ -1874,11 +1882,14 @@ def index():
     # Garantit qu'un compte Google autorisé possède au moins une Session Velocity.
     if _velocity_is_authorized():
         _workspace_for_authorized_email(create=True)
-    return render_template(
+    response = app.make_response(render_template(
         "index.html", app_version=APP_VERSION, race_access_role="", race_access_token="", velocity_invite_token="",
+        velocity_public_view=bool(VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized()),
         velocity_workspace_id=("PUBLIC-EMERGENCY" if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized() else _current_workspace_id(create=True)), velocity_account_email=str(session.get("velocity_email") or ""),
         velocity_grant=({"id":"PUBLIC-EMERGENCY","name":"Accès course public","modes":["qualification","sprint","endurance","spotter","analyzer"],"workspace_id":"PUBLIC-EMERGENCY","expires_at_ms":4102444800000} if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized() else _velocity_access_public(_velocity_access_grant()) if not _velocity_is_authorized() else None),
-    )
+    ))
+    response.headers["Cache-Control"] = "no-store, private"
+    return response
 
 
 @app.get("/api/workspaces")

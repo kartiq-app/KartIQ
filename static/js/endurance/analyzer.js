@@ -6121,6 +6121,13 @@ function velocityAccessBootstrap(){
  const isGuest=Boolean(window.VELOCITY_INVITED_ACCESS);
  const btn=document.getElementById('velocityAccessRedeemButton');if(btn)btn.hidden=!isGuest;
  if(!isGuest)return;
+ if(window.VELOCITY_PUBLIC_VIEW){
+  // Public race access is server-authorized; an old revoked guest token or
+  // paired-device identity must never trigger the private access waiting gate.
+  velocityApplyAccess({access:window.VELOCITY_INVITED_ACCESS});
+  const redeem=document.getElementById("velocityAccessRedeemButton");if(redeem)redeem.hidden=true;
+  return; // No per-guest token checks or unnecessary 3-second auth polling.
+ }
  velocityAccessModes=(window.VELOCITY_INVITED_ACCESS.modes||[]);
  document.body.classList.add('velocity-invited-user');velocitySetDeveloperToolsHidden(true);
  window.velocityRaceSession=null;

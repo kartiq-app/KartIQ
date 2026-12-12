@@ -1,4 +1,8 @@
-## V7.2.1916 — MODE COURSE PUBLIC TEMPORAIRE
+## V7.2.1918 — RKO Anthoine Hubert (Ligue Karting IDF)
+
+Live : https://live.apex-timing.com/ligue-karting-idf/ ; WebSocket : `wss://live-data.apex-timing.com:7363/` (HTTP 101 sur capture du 12/12/2026). Identifiant historique du circuit conserve. Verification des chronos a effectuer pendant la session. Mode public temporaire de V7.2.1917 toujours actif.
+
+## V7.2.1917 — MODE COURSE PUBLIC TEMPORAIRE
 
 - Mode public d'urgence **activé par défaut dans cette archive**, sans connexion Gmail pour consulter le live. Attention : l'URL est accessible publiquement.
 - Routes sensibles (administration, base de données, sessions, exports, enregistrements et changements d'accès) toujours protégées par le compte administrateur Google.
@@ -12,7 +16,7 @@
 
 > **Gran Canaria** : endpoint WebSocket intégré `wss://live-data.apex-timing.com:9183/` (handshake 101 confirmé le 05/12/2026). La variable `VELOCITY_GRANCANARIA_WEBSOCKET_URL` reste facultative en cas de changement du port. Réception effective des données à confirmer lors d’un live actif.
 
-> Version de livraison : **V7.2.1916** — harmonisation des couleurs des chronos et des notes avec Apex Timing.
+> Version de livraison : **V7.2.1917** — harmonisation des couleurs des chronos et des notes avec Apex Timing.
 
 > Version de livraison : **V7.2.1896** — correction onglet Historique KV dans le template Flask et filtrage visuel des collecteurs KV.
 

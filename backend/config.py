@@ -6,8 +6,8 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1916"
-APP_RELEASE_NAME = "KV 5 TOURS ET LIAISON ANALYZER"
+APP_VERSION = "7.2.1918"
+APP_RELEASE_NAME = "ACCES PUBLIC APRES REVOCATION"
 
 
 def _circuit_sort_key(circuit):
