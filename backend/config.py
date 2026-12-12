@@ -6,8 +6,8 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1919"
-APP_RELEASE_NAME = "ACCES PUBLIC APRES REVOCATION"
+APP_VERSION = "7.2.1922"
+APP_RELEASE_NAME = "CORRECTION SELECTION CIRCUITS PUBLICS"
 
 
 def _circuit_sort_key(circuit):

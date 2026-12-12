@@ -406,16 +406,28 @@ class RegistryRuns:
                 key=str(team.get('key') or '').strip()[:128]
                 if not key:continue
                 if key in occupied:
-                    # Backfill only an empty provisional history (previous releases).
-                    # Never rewrite an existing physical/Quick Change history.
+                    # The Apex header can arrive AFTER an initial provisional KV
+                    # was seeded as "Ligne Apex 28". Repair only presentation
+                    # metadata for the very same stable Apex row. Never invent
+                    # a pit-out or rewrite a physical kart assignment / score.
                     old_kv=seen.get(key)
                     old=registry.get(old_kv) if old_kv else None
-                    if (isinstance(old,dict) and old.get('autoProvisional')
-                            and not old.get('history') and old.get('trace')!='interrupted'):
-                        label=_title(team.get('label')) or key
-                        old['history']=[{'team':key,'teamLabel':label,'score':None,
-                                         'at':now_event,'source':'initial-live'}]
-                        changed=True
+                    if isinstance(old,dict) and old.get('autoProvisional') and old.get('trace') not in ('interrupted','superseded'):
+                        history=old.get('history')
+                        if not isinstance(history,list):history=[]
+                        if not history:
+                            label=_title(team.get('label')) or key
+                            old['history']=[{'team':key,'teamLabel':label,'score':None,
+                                             'at':now_event,'source':'initial-live'}]
+                            changed=True
+                        elif len(history)==1 and isinstance(history[0],dict) and history[0].get('source')=='initial-live' and str(history[0].get('team'))==key:
+                            label=_title(team.get('label'))
+                            prior=_title(history[0].get('teamLabel'))
+                            def provisional_name(value):
+                                return not value or value=='—' or value==key or bool(__import__('re').fullmatch(r'Ligne Apex\s+\d+',value,flags=__import__('re').IGNORECASE))
+                            if label and not provisional_name(label) and provisional_name(prior):
+                                history[0]['teamLabel']=label
+                                changed=True
                     continue
                 # Reuse an empty KV slot only; never steal an actual relay history.
                 candidate=None

@@ -199,10 +199,13 @@ def _emergency_public_guard(path):
     ):
         return True
     if request.method == "POST" and path in (
-        "/api/apex/frame", "/api/apex/status",
+        "/api/circuit", "/api/follow", "/api/apex/frame", "/api/apex/status",
     ):
-        # Browser Apex decoding is necessary for live display. No admin writes.
-        if request.content_length and request.content_length > 524288:
+        # Public circuit/follow selections are VIEW preferences only, scoped to
+        # this browser's session runtime. Never authorize admin or SQL writes.
+        # Keep payloads small; Apex decoder frames have a separate upper bound.
+        max_size = 524288 if path == "/api/apex/frame" else 32768
+        if request.content_length and request.content_length > max_size:
             return False
         return True
     return False
@@ -459,8 +462,14 @@ def _current_workspace_id(create=True):
         workspace = _workspace_for_authorized_email(create=create)
         return str((workspace or {}).get("id") or LEGACY_WORKSPACE_ID)
     if VELOCITY_EMERGENCY_PUBLIC:
-        # Never resolve a revoked paired device through SQL on the public live path.
-        return "PUBLIC-EMERGENCY"
+        # The public live has no grant and no privileged rights, but selecting
+        # a circuit must not switch another visitor's timing or the admin's KV.
+        # Flask signs the session cookie: a revoked invitation is not reused.
+        guest_id = session.get("velocity_public_runtime")
+        if not isinstance(guest_id, str) or not re.fullmatch(r"[0-9a-f]{24}", guest_id):
+            guest_id = secrets.token_hex(12)
+            session["velocity_public_runtime"] = guest_id
+        return "PUBLIC-VIEW-" + guest_id
     grant = _velocity_access_grant()
     if grant:
         # V1848: one private runtime per invitation. Selecting another circuit
@@ -1885,7 +1894,7 @@ def index():
     response = app.make_response(render_template(
         "index.html", app_version=APP_VERSION, race_access_role="", race_access_token="", velocity_invite_token="",
         velocity_public_view=bool(VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized()),
-        velocity_workspace_id=("PUBLIC-EMERGENCY" if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized() else _current_workspace_id(create=True)), velocity_account_email=str(session.get("velocity_email") or ""),
+        velocity_workspace_id=_current_workspace_id(create=True), velocity_account_email=str(session.get("velocity_email") or ""),
         velocity_grant=({"id":"PUBLIC-EMERGENCY","name":"Accès course public","modes":["qualification","sprint","endurance","spotter","analyzer"],"workspace_id":"PUBLIC-EMERGENCY","expires_at_ms":4102444800000} if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized() else _velocity_access_public(_velocity_access_grant()) if not _velocity_is_authorized() else None),
     ))
     response.headers["Cache-Control"] = "no-store, private"
@@ -3169,7 +3178,7 @@ def get_state():
         data["analyzer_rules"] = None
         data["analyzer_strategy"] = None
         data["spotter"] = {}
-        data["workspace"] = {"id": "PUBLIC-EMERGENCY", "owner": False, "can_manage": False}
+        data["workspace"] = {"id": _current_workspace_id(), "owner": False, "can_manage": False}
     if grant:
         # Keep public timing grid for last-lap comparison. Never expose internal
         # admin workspace, team management, private messaging or strategy.

@@ -1842,7 +1842,7 @@ async function analyzerActivateKartsCollection(){
 }
 // V1873 — Lecture seule du registre SQL KV; aucun calcul ni attribution de kart local.
 async function analyzerFetchLiveKarts(){
- if(analyzerVelocityView!=='karts'||analyzerKartsLoading)return;
+ if(analyzerKartsLoading)return;
  analyzerKartsLoading=true;
  try{
   const response=await fetch('/api/spotter-registry',{cache:'no-store',headers:analyzerKvHeaders()});
@@ -1929,6 +1929,20 @@ function analyzerKvLiveTrackTime(item){
  const raw=String(driver.track_timer||'').trim();
  return raw&&analyzerParseDuration(raw)!=null?raw:'—';
 }
+// V7.2.1921 — Presentation-only fallback for initial Apex placeholder labels.
+// A kart is NEVER identified from its Apex kart number here: the registry's
+// own apex:<row> owner must match the unique live row in this session.
+function analyzerKartResolvedLabel(teamKey, savedLabel){
+ const prior=String(savedLabel||'').trim();
+ if(prior&&!/^Ligne Apex\s+\d+$/i.test(prior)&&!/^apex:\d+$/i.test(prior)&&prior!=='—')return prior;
+ const match=String(teamKey||'').match(/^apex:(\d+)$/i);
+ if(!match)return prior||'—';
+ const row=Number(match[1]);
+ const matches=(state?.drivers||[]).filter(d=>Number(d.apex_row)===row);
+ if(matches.length!==1)return prior||'—';
+ const label=String(matches[0].driver||'').trim();
+ return label&&!/^Ligne Apex\s+\d+$/i.test(label)?label:(prior||'—');
+}
 function analyzerRenderLiveKarts(){
  const host=document.getElementById('analyzerKartMarket');if(!host)return;
  const selectedCircuit=String(analyzerSessionCircuit()||'');
@@ -1943,7 +1957,7 @@ function analyzerRenderLiveKarts(){
   const history=Array.isArray(row.history)?row.history:[];
   const last=history.length?history[history.length-1]:null;
   const assignment=typeof window.velocityKartRegistryLiveAssignment==='function'?window.velocityKartRegistryLiveAssignment(String(kv)):null;
-  return {kv:String(kv),kart:assignment?.driver?(validKartNumber(assignment.driver)||assignment.driver.apex||row.autoApex||'—'):(row.autoApex||'—'),team:assignment?.team||last?.teamLabel||last?.team||'—',assignedDriver:assignment?.driver||null,current,best,
+  return {kv:String(kv),kart:assignment?.driver?(validKartNumber(assignment.driver)||assignment.driver.apex||row.autoApex||'—'):(row.autoApex||'—'),team:assignment?.team||analyzerKartResolvedLabel(last?.team,last?.teamLabel||last?.team)||'—',assignedDriver:assignment?.driver||null,current,best,
    provisional:valid?Boolean(speed.provisional||row.autoProvisional):false,
    bestProvisional:Boolean(row.bestEver?.provisional),
    laps:valid?Number(speed.relayLaps)||0:0,history,trace:row.trace};
@@ -1961,7 +1975,7 @@ function analyzerRenderLiveKarts(){
  const actionButtons=`<div class="analyzer-karts-actions"><button type="button" class="analyzer-karts-start ${starting?'is-starting':active?'is-active':health==='interrupted'?'is-interrupted':''}" aria-label="${analyzerEscape(label)}" ${(active||starting)?'disabled':''} onclick="analyzerActivateKartsCollection()">${active?'✓ ':''}${label}</button><button type="button" onclick="analyzerStopKartsCollection()" ${health==='inactive'?'disabled':''}>TERMINER LE SUIVI</button></div>${healthMessage?`<div class="analyzer-karts-health-message">${analyzerEscape(healthMessage)}</div>`:''}`;
  const markup=`<div class="analyzer-karts-status">${status}</div>${actionButtons}${rows.length?`<div class="analyzer-karts-ranking-list"><table class="analyzer-kartiq-table analyzer-live-karts-table"><thead><tr><th>VELOCITY</th><th>PERF. LIVE</th><th>KART</th><th>KV</th><th>ÉQUIPE / PILOTE</th><th>TPS EN PISTE</th></tr></thead><tbody>${rows.map(item=>{
   const expanded=analyzerExpandedKvHistories.has(item.kv);
-  const history=item.history.map((h,i)=>`<div class="kv-history-entry"><span class="kv-history-team">${i+1}. ${analyzerEscape(h.teamLabel||h.team||'—')}${i===item.history.length-1?` ${analyzerKartTransferSelect(item.kv)}`:''}</span><span class="kv-history-score">${h.score==null?'—':analyzerEscape(Number(h.score).toFixed(1))}${h.scoreProvisional?'*':''}</span></div>`).join('');
+  const history=item.history.map((h,i)=>`<div class="kv-history-entry"><span class="kv-history-team">${i+1}. ${analyzerEscape(analyzerKartResolvedLabel(h.team,h.teamLabel||h.team))}${i===item.history.length-1?` ${analyzerKartTransferSelect(item.kv)}`:''}</span><span class="kv-history-score">${h.score==null?'—':analyzerEscape(Number(h.score).toFixed(1))}${h.scoreProvisional?'*':''}</span></div>`).join('');
   return `<tr class="kv-main-row"><td class="kartiq-score ${analyzerKartRatingTone({value:item.best})}">${score(item.best)}${item.best!==null&&item.bestProvisional?'*':''}</td><td class="kartiq-score ${analyzerKartRatingTone({value:item.current})}">${score(item.current)}${item.current!==null&&item.provisional?'*':''}</td><td>${analyzerEscape(String(item.kart))}</td><td class="kartiq-kart"><button type="button" class="kv-history-toggle" data-kv-history-toggle="${analyzerEscape(item.kv)}" aria-expanded="${expanded}" aria-label="Historique ${analyzerEscape(item.kv)}" onclick="analyzerToggleKvHistory('${analyzerEscape(item.kv)}')">${expanded?'▾ ':'▸ '}${analyzerEscape(item.kv)}</button></td><td class="kartiq-team" title="${analyzerEscape(item.team)}">${analyzerEscape(item.team)}</td><td class="kv-track-time">${analyzerEscape(analyzerKvLiveTrackTime(item))}</td></tr><tr class="kv-history-detail-row" data-kv-history-row="${analyzerEscape(item.kv)}" ${expanded?'':'hidden'}><td colspan="6"><div class="kv-history-panel"><div class="kv-history-heading"><strong>HISTORIQUE ${analyzerEscape(item.kv)}</strong><span>${item.history.length} affectation(s)</span></div><div class="kv-history-entries">${history||`<div class="kv-history-entry"><span class="kv-history-empty">Aucune affectation enregistrée.</span>${analyzerKartTransferSelect(item.kv)}</div>`}</div></div></td></tr>`;
  }).join('')}</tbody></table></div>`:'<div class="analyzer-empty">Aucun KV observé. Démarrez le suivi pendant un live Apex.</div>'}<div class="analyzer-karts-note">Classement par meilleure note historique décroissante (VELOCITY). TPS EN PISTE indique la durée Apex du relais en cours, lorsque disponible. Cliquez sur un KV pour consulter les affectations et corriger un transfert. * Note provisoire.</div>`;
  if(analyzerKartsLastMarkup===markup&&host.querySelector('.analyzer-karts-status'))return;
@@ -1990,7 +2004,7 @@ function setAnalyzerVelocityView(view){
  renderAnalyzer();
  if(analyzerVelocityView==='karts'){
   void analyzerFetchLiveKarts();
-  if(!analyzerKartsTimer)analyzerKartsTimer=setInterval(()=>{if(analyzerVelocityView==='karts')void analyzerFetchLiveKarts();},5000);
+  if(!analyzerKartsTimer)analyzerKartsTimer=setInterval(()=>{void analyzerFetchLiveKarts();},5000);
  }else if(analyzerKartsTimer){clearInterval(analyzerKartsTimer);analyzerKartsTimer=null;}
  if(analyzerVelocityView==='relays'){
   requestAnimationFrame(()=>{
@@ -2918,13 +2932,36 @@ function analyzerKvSqlSnapshotMatch(driver){
  const label=normalize(driver?.driver||driver?.team||driver?.name);
  if(!label||label==='—')return null;
  const live=(state?.drivers||[]).filter(d=>normalize(d?.driver||d?.team||d?.name)===label);
- if(live.length!==1)return null; // Never guess if driver names repeat.
- const matches=Object.entries(snapshot.registry||{}).filter(([,row])=>{
-  if(!row||row.trace==='interrupted'||row.trace==='superseded')return false;
-  const history=Array.isArray(row.history)?row.history:[];
-  const latest=history[history.length-1];
-  return latest&&normalize(latest.teamLabel||latest.team)===label;
- });
+ const liveNameUnique=live.length===1; // Only for name-based fallback.
+ const registryEntries=Object.entries(snapshot.registry||{}).filter(([,row])=>
+  row&&row.trace!=='interrupted'&&row.trace!=='superseded');
+ // The Apex Équipage header can arrive after the initial KV registration.
+ // A provisional KV initially called "Ligne Apex 21" still belongs to the
+ // same *stable Apex row* and must show up in the left table immediately.
+ // Match only the exact registry-owned row (never the kart number), and
+ // require that the live row is unique in this session.
+ const apexRow=Number(driver?.apex_row);
+ let matches=[];
+ if(Number.isInteger(apexRow)&&apexRow>0&&
+    (state?.drivers||[]).filter(d=>Number(d.apex_row)===apexRow).length===1){
+  const apexKey=`apex:${apexRow}`;
+  matches=registryEntries.filter(([,row])=>{
+   const history=Array.isArray(row.history)?row.history:[];
+   const latest=history[history.length-1];
+   // This fallback only applies to provisional INITIAL allocations that
+   // have not been transferred to another kart or team.
+   return row.autoProvisional===true&&String(row.autoTeamKey||'')===apexKey&&
+    latest&&String(latest.team||'')===apexKey;
+  });
+ }
+ // Completed Spotter transfers use their currently registered unique team name.
+ if(!matches.length&&liveNameUnique){
+  matches=registryEntries.filter(([,row])=>{
+   const history=Array.isArray(row.history)?row.history:[];
+   const latest=history[history.length-1];
+   return latest&&normalize(latest.teamLabel||latest.team)===label;
+  });
+ }
  if(matches.length!==1)return null;
  const [kv,row]=matches[0];
  const speed=row.speed||{};

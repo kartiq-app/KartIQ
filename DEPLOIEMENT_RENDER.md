@@ -1,3 +1,23 @@
+## V7.2.1922 — Noms et notes KV dans les deux tableaux Analyzer
+- Le Classement Live lit les mêmes notes serveur que KARTS et réconcilie le KV provisoire par l’identifiant stable de ligne Apex unique.
+- Correspondance limitée au registre SQL et à la même session; jamais de rapprochement à partir du numéro physique du kart Apex.
+- Rafraîchissement du registre disponible même si la carte de droite affiche un autre onglet.
+- Corrections des noms historiques de V7.2.1921, accès public temporaire conservé.
+
+## V7.2.1921 — Noms des équipes dans le registre KARTS
+- Les KV créés avec « Ligne Apex N » récupèrent les vrais noms dès que le live Apex transmet « Équipage ».
+- Rattrapage serveur limité à l’affectation initiale provisoire portant exactement la même ligne Apex.
+- Affichage immédiat de la bonne étiquette dans KARTS par identifiant de ligne unique ; aucun transfert, changement de score ou recalcul.
+- Les historiques de transferts confirmés restent inchangés ; les accès publics temporaires sont conservés.
+
+## V7.2.1920 — Sélection des circuits en accès public
+- Autorise uniquement les POST de préférence locale `/api/circuit` et `/api/follow` sans Gmail dans le mode course public, avec limite de taille.
+- Isole le contexte de chaque visiteur dans une session Flask signée afin que deux téléphones ne changent pas mutuellement de circuit.
+- Garde le rôle consultation, les API d’administration/SQL et les mutations KV protégées.
+- Le choix de circuit ne déclenche pas d’enregistrement autonome ou de Recorder.
+- Synchronise le scope du workspace dans `/api/state` et dans le modèle HTML.
+- Revalidation en production après déploiement nécessaire.
+
 ## V7.2.1919 — Correctif noms Équipage Ligue Karting IDF
 
 Le libellé de colonne Apex `Équipage` est maintenant décodé comme `name`, ce qui élimine le repli `Ligne Apex N` une fois les noms transmis par Apex. Ne change pas le flux ni l’identité des karts. Accès public temporaire maintenu : à refermer après la course.

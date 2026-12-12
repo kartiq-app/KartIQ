@@ -32,6 +32,18 @@ class InitialRelayTests(unittest.TestCase):
         self.assertEqual(len(after['KV01']['history']),2)
         self.assertIn('K.A.R.T',[entry['teamLabel'] for entry in after['KV01']['history']])
 
+    def test_late_apex_team_name_repairs_placeholder_without_extra_relay(self):
+        first=self.seed([{'key':'apex:28','label':'Ligne Apex 28','kart':'17'}])
+        kv=first['KV01'];self.assertEqual(kv['history'][0]['teamLabel'],'Ligne Apex 28')
+        repaired=self.seed([{'key':'apex:28','label':'RED KRONOS','kart':'17'}])
+        self.assertEqual(repaired['KV01']['history'][0]['teamLabel'],'RED KRONOS')
+        self.assertEqual(len(repaired['KV01']['history']),1)
+        self.assertEqual(repaired['KV01']['autoTeamKey'],'apex:28')
+        self.assertEqual(repaired['KV01']['autoApex'],'17')
+        again=self.seed([{'key':'apex:28','label':'Ligne Apex 28','kart':'17'}])
+        self.assertEqual(again['KV01']['history'][0]['teamLabel'],'RED KRONOS')
+        self.assertEqual(len(again['KV01']['history']),1)
+
     def test_new_course_starts_new_relay_one(self):
         self.seed([{'key':'apex:14','label':'TEAM 76','kart':'14'}])
         next_run=self.runs.current(self.w,new_run=True)
