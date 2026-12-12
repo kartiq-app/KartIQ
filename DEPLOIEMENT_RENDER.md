@@ -1,3 +1,7 @@
+## V7.2.1926 — Déploiement
+
+CSS Analyzer smartphone : radar plein écran et classements compacts. Mettre à jour tous les fichiers, conserver les variables d’environnement et laisser la base PostgreSQL intacte. Tester sur iPhone SE portrait puis sur ordinateur.
+
 ## V7.2.1925 — Déploiement
 
 Version de présentation Spotter uniquement. Après publication, vérifier les états réservés/disponibles dans 1, 2 et 3 files et les scores Gold / Vert / Orange / Rouge ; vérifier l’absence de la carte Opportunité Quick Change. Les accès Gmail/invités sont conservés.

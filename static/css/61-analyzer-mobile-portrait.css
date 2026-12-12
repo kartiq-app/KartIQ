@@ -311,3 +311,150 @@ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sec
 body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sector-ranking-mode{
   min-width:690px!important;
 }
+
+/* V7.2.1926 — Radar plein écran sur téléphone : radar en haut,
+   rythmes de TOUS les pilotes sous la carte, liste défilante verticalement.
+   La vue ordinateur en deux colonnes n'est pas modifiée. */
+@media (max-width:700px){
+ .analyzer-map-focus{
+   padding:8px max(7px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(7px,env(safe-area-inset-right,0px))!important;
+   overflow:hidden!important;
+ }
+ .analyzer-map-focus-close{
+   top:8px!important;right:9px!important;width:40px!important;height:40px!important;
+   font-size:29px!important;border-radius:7px!important;
+ }
+ .analyzer-map-focus-main{
+   display:flex!important;flex-direction:column!important;
+   height:100%!important;min-height:0!important;
+   padding-top:50px!important;gap:7px!important;
+   box-sizing:border-box!important;
+ }
+ .analyzer-map-focus-radar{
+   display:flex!important;flex:0 0 min(36dvh,265px)!important;
+   min-height:145px!important;max-height:265px!important;
+   width:100%!important;align-items:flex-end!important;
+   overflow:visible!important;
+ }
+ .analyzer-map-focus-toolbar{
+   top:6px!important;left:8px!important;right:4px!important;gap:5px!important;
+ }
+ .analyzer-map-focus-toolbar .map-control summary{font-size:8px!important;padding:7px 8px!important}
+ #analyzerMapFocusRadar{
+   height:calc(100% - 32px)!important;min-height:0!important;
+   align-items:center!important;justify-content:center!important;
+ }
+ #analyzerMapFocusRadar svg{
+   width:min(66vw,225px)!important;height:min(66vw,225px)!important;
+   max-width:100%!important;max-height:100%!important;
+ }
+ .analyzer-map-focus-ranking{
+   display:flex!important;flex:1 1 0!important;min-height:0!important;
+   flex-direction:column!important;overflow:hidden!important;
+   width:100%!important;
+ }
+ .analyzer-map-focus-ranking .analyzer-panel-title{
+   flex:0 0 auto!important;flex-direction:row!important;
+   margin:0!important;padding:7px 9px!important;
+ }
+ .analyzer-map-focus-ranking .analyzer-panel-title span{font-size:11px!important}
+ .analyzer-map-focus-ranking-body{
+   display:block!important;flex:1 1 auto!important;min-height:0!important;
+   overflow-y:auto!important;overflow-x:hidden!important;
+   -webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;
+   padding:0 5px 15px!important;
+ }
+ .map-focus-group h3{margin:8px 0 2px!important;padding:6px!important;font-size:10px!important}
+ .map-focus-head,.map-focus-row{
+   grid-template-columns:29px 30px minmax(0,1fr) 63px 51px!important;
+   width:100%!important;box-sizing:border-box!important;
+   gap:3px!important;padding:5px 3px!important;
+ }
+ .map-focus-head{font-size:7px!important}
+ .map-focus-row{font-size:10px!important;min-height:28px!important}
+ .map-focus-row b{font-size:10px!important}
+ .map-focus-row>span:nth-child(3){min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
+}
+
+/* V7.2.1926 — Classement Analyzer sur iPhone : pas de défilement horizontal.
+   STATS est absent sur smartphone uniquement, il reste utilisable sur ordinateur.
+   Priorité aux tours/chronos/écarts lisibles ; les colonnes moins utiles en portrait
+   restent disponibles en mode paysage ou sur ordinateur. */
+@media (max-width:700px) and (orientation:portrait){
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-wrap{
+   overflow-x:hidden!important;width:100%!important;max-width:100%!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode{
+   width:100%!important;min-width:0!important;max-width:100%!important;
+   table-layout:fixed!important;font-size:9px!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td){
+   box-sizing:border-box!important;min-width:0!important;max-width:none!important;
+   padding:4px 1px!important;white-space:nowrap!important;
+   overflow:hidden!important;text-overflow:ellipsis!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th{
+   font-size:7px!important;letter-spacing:0!important;padding-block:6px!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode tbody tr{
+   height:30px!important;min-height:30px!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode .a-pos{font-size:13px!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode .a-team{
+   width:30%!important;min-width:0!important;max-width:none!important;
+   padding-left:3px!important;font-size:9px!important;text-align:left!important;
+ }
+ /* POS, IN, KART, KV, NOM, TOURS, DERNIER, MEILLEUR, ÉCART = 100 %. */
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(1){width:6%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(2){width:5%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(3){width:7%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(4){width:10%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(7){width:30%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(9){width:7%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(11){width:13%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(12){width:13%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(14){width:9%!important}
+ /* STATS masqué uniquement dans ce tableau mobile, y compris le classement stands. */
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table :is(th,td):has(> .analyzer-laps-btn){display:none!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(8){display:none!important}
+ /* Classement STANDS : les indicateurs importants tiennent aussi à l'écran. */
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode{
+   width:100%!important;min-width:0!important;max-width:100%!important;
+   table-layout:fixed!important;font-size:8px!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td){
+   padding:4px 1px!important;min-width:0!important;max-width:none!important;
+   white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(1){width:7%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(2){width:6%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(3){width:7%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(4){width:31%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(5){display:none!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(6){width:8%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(7){width:14%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(8){width:14%!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(9){display:none!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(10){width:13%!important}
+ /* Les secteurs peuvent avoir un nombre variable de colonnes : conserver les valeurs
+    sans imposer l'ancienne largeur de 690px. */
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sector-ranking-mode{
+   width:100%!important;min-width:0!important;max-width:100%!important;
+   table-layout:fixed!important;font-size:8px!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sector-ranking-mode :is(th,td){
+   padding:4px 2px!important;min-width:0!important;
+   overflow:hidden!important;text-overflow:ellipsis!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sector-ranking-mode .sector-rank-team{
+   width:29%!important;max-width:29%!important;
+ }
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sector-ranking-mode .sector-rank-relay{display:none!important}
+}
+
+/* STATS est une action exclusivement desktop : également cachée en paysage mobile. */
+@media (max-width:700px){
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table .analyzer-laps-btn{display:none!important}
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(8),
+ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(5){display:none!important}
+}

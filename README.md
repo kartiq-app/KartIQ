@@ -1,3 +1,7 @@
+## V7.2.1926 — Optimisation Analyzer mobile
+
+La Heat Map en plein écran sur smartphone place le radar au-dessus des rythmes de tous les pilotes, consultables par défilement vertical. Les classements Live/stands/secteurs en portrait sont compactés, et les boutons STATS n’y sont plus affichés. La version PC ne change pas.
+
 ## V7.2.1925 — Spotter : ligne de sortie et couleurs
 
 Les karts réservés sont affichés au-dessus de la ligne de sortie, les disponibles en dessous. Toutes les cartes disponibles conservent leur couleur de score KV ; la première reste bordée de blanc. Le panneau Opportunité de Quick Change a été retiré d’Analyzer. Aucune modification du live Apex, des accès ou du registre KV.

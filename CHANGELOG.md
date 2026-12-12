@@ -1,3 +1,10 @@
+## V7.2.1926 — Analyzer mobile : radar et classement compact (12/12/2026)
+
+- Radar plein écran mobile repositionné en haut et liste des rythmes rendue visible sous le radar avec défilement vertical.
+- Classement Live portrait : boutons STATS masqués, lignes réduites, colonnes essentielles compactées sans défilement horizontal.
+- Classements stands et secteurs adaptés au portrait sans forcer une largeur minimale.
+- Styles limités à l’affichage mobile : données Apex, calculs, classement desktop et historique restent inchangés.
+
 ## V7.2.1925 — Spotter : couleurs KV et ligne de sortie (12/12/2026)
 
 - Suppression du bloc Opportunité de Quick Change dans Analyzer et des accès DOM associés.
