@@ -1,3 +1,10 @@
+## V7.2.1925 — Spotter : couleurs KV et ligne de sortie (12/12/2026)
+
+- Suppression du bloc Opportunité de Quick Change dans Analyzer et des accès DOM associés.
+- Couleurs des notes Gold / Vert / Orange / Rouge restaurées sur tous les karts disponibles, avec absence de note en neutre.
+- Séparateur damier « LIGNE DE SORTIE » entre réservés (pit en cours) et disponibles pour chaque file.
+- Ordre de stockage, transferts KV, Drag & Drop, live Apex et accès Gmail/invités inchangés.
+
 ## V7.2.1924 — Audit accès invités et stabilité (12/12/2026)
 
 - Accès invités vérifié une fois par requête HTTP, décision jamais conservée entre requêtes ; révocation et expiration toujours contrôlées côté serveur.

@@ -1,3 +1,7 @@
+## V7.2.1925 — Déploiement
+
+Version de présentation Spotter uniquement. Après publication, vérifier les états réservés/disponibles dans 1, 2 et 3 files et les scores Gold / Vert / Orange / Rouge ; vérifier l’absence de la carte Opportunité Quick Change. Les accès Gmail/invités sont conservés.
+
 ## V7.2.1924 — Audit accès invités et stabilité (12/12/2026)
 
 - Accès invités vérifié une fois par requête HTTP, décision jamais conservée entre requêtes ; révocation et expiration toujours contrôlées côté serveur.

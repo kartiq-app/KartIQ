@@ -1,3 +1,7 @@
+## V7.2.1925 — Spotter : ligne de sortie et couleurs
+
+Les karts réservés sont affichés au-dessus de la ligne de sortie, les disponibles en dessous. Toutes les cartes disponibles conservent leur couleur de score KV ; la première reste bordée de blanc. Le panneau Opportunité de Quick Change a été retiré d’Analyzer. Aucune modification du live Apex, des accès ou du registre KV.
+
 ## V7.2.1924 — Audit accès invités et stabilité (12/12/2026)
 
 - Accès invités vérifié une fois par requête HTTP, décision jamais conservée entre requêtes ; révocation et expiration toujours contrôlées côté serveur.

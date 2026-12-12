@@ -2160,3 +2160,54 @@ body.spotter-drag-active .spotter-queue-card.available.spotter-draggable{
 .analyzer-ranking-table .a-note.kart-potential.green,
 .spotter-registry-rating.green,
 .spotter-registry-grid .spotter-registry-entry em.green { color:var(--apex-chrono-green)!important; }
+
+/* V7.2.1925 — Couleur de la note KV visible sur chaque kart DISPONIBLE,
+   y compris les suivants dans la file. Le statut réservé reste rouge. */
+.spotter-queue-card.available.score-gold,
+.spotter-queue-card.available.score-gold.waiting{
+ background:linear-gradient(125deg,#785008 0%,#c99825 21%,#fff2a4 38%,#deb244 53%,#8a5c0b 77%,#edc85e 100%)!important;
+ border-color:#ffdc79!important;
+ box-shadow:inset 0 1px 0 rgba(255,250,202,.7),0 0 13px rgba(255,196,57,.22)!important;
+ color:#241601!important;
+}
+.spotter-queue-card.available.score-gold :is(strong,span,small,.spotter-score,.spotter-kv-value){color:#201606!important;text-shadow:0 1px rgba(255,239,157,.5)}
+.spotter-queue-card.available.score-green,
+.spotter-queue-card.available.score-green.waiting{
+ background:linear-gradient(145deg,#0a7542,#064d30)!important;
+ border-color:#44d790!important;box-shadow:0 0 12px rgba(68,215,144,.18)!important;
+}
+.spotter-queue-card.available.score-orange,
+.spotter-queue-card.available.score-orange.waiting{
+ background:linear-gradient(145deg,#ff7300,#b04100)!important;
+ border-color:#ff911e!important;box-shadow:0 0 12px rgba(255,115,0,.18)!important;
+}
+.spotter-queue-card.available.score-red,
+.spotter-queue-card.available.score-red.waiting{
+ background:linear-gradient(145deg,#9c2631,#5b1724)!important;
+ border-color:#ee5967!important;box-shadow:0 0 12px rgba(238,89,103,.18)!important;
+}
+.spotter-queue-card.available.score-unknown,
+.spotter-queue-card.available.score-unknown.waiting{
+ background:linear-gradient(145deg,#3c4656,#1b2431)!important;
+ border-color:#8f9bad!important;box-shadow:none!important;
+}
+/* La première carte DISPONIBLE reste identifiable par un contour discret. */
+.spotter-queue-card.available.spotter-next-kart{
+ outline:2px solid rgba(255,255,255,.92)!important;
+ outline-offset:2px;
+}
+.spotter-queue-card.reserved{border-color:#ef3349!important}
+/* Séparateur de file, visuel uniquement (n'intercepte aucun glisser-déposer). */
+.spotter-file-list .spotter-queue-start-line{
+ width:100%;min-width:0;display:flex;align-items:center;justify-content:center;
+ gap:7px;box-sizing:border-box;padding:8px 2px;margin:6px 0;
+ color:#f0f3f8;font-family:'F1 Regular',Arial,sans-serif;
+ font-size:clamp(7px,1vw,10px);letter-spacing:.025em;line-height:1.15;
+ pointer-events:none;user-select:none;text-align:center;
+}
+.spotter-queue-start-line::before,.spotter-queue-start-line::after{
+ content:'';flex:1;min-width:6px;height:7px;max-width:60px;
+ background:repeating-conic-gradient(#f6f7f9 0% 25%,#202831 0% 50%) 0 0/14px 14px;
+ border-top:1px solid #919aa9;border-bottom:1px solid #919aa9;
+}
+.spotter-queue-start-line span{white-space:normal;overflow-wrap:normal;flex:0 1 auto}

@@ -2274,7 +2274,15 @@ function spotterRenderQueueColumns(){
  const columns=[];
  for(let file=1;file<=count;file+=1){
   const items=(spotterState.queue||[]).filter(item=>(Number(item.queueFile)||1)===file);
-  const cards=items.length?items.map((item,index)=>spotterQueueCard(item,spotterQueueVisualState(items,index))).join(''):'<div class="spotter-empty spotter-file-empty">File vide</div>';
+  // V7.2.1925 — Séparation purement visuelle : aucune mutation de la file,
+  // du statut physique, ni de l'ordre stocké côté serveur.
+  const reserved=items.filter(item=>item.status==='reserved');
+  const available=items.filter(item=>item.status==='available');
+  const other=items.filter(item=>item.status!=='reserved'&&item.status!=='available');
+  const reservedCards=reserved.map(item=>spotterQueueCard(item,'reserved')).join('');
+  const availableCards=available.map((item,index)=>spotterQueueCard(item,index===0?'next':'waiting')).join('');
+  const divider=items.length?'<div class="spotter-queue-start-line" role="separator" aria-label="Ligne de sortie des stands"><span>LIGNE DE SORTIE</span></div>':'';
+  const cards=items.length?reservedCards+divider+availableCards+other.map(item=>spotterQueueCard(item)).join(''):'<div class="spotter-empty spotter-file-empty">File vide</div>';
   columns.push(`<div class="spotter-file-column" data-spotter-file="${file}"><div class="spotter-file-title" data-spotter-file-title="${file}" style="color:${spotterFileColor(file)}">FILE ${file}<input class="spotter-file-title-color" type="color" aria-label="Couleur du titre FILE ${file}" title="Changer la couleur de FILE ${file}" value="${spotterFileColor(file)}" oninput="spotterSetFileTitleColor(${file},this.value)" onclick="event.stopPropagation()"></div><div class="spotter-file-list" data-spotter-drop-zone="queue">${cards}</div></div>`);
  }
  return `<div class="spotter-queues-layout queues-${count}">${columns.join('')}</div>`;
@@ -2439,13 +2447,21 @@ function spotterKartPotential(kv){
 }
 // Analyzer potentials are now written from Recorder evidence with the KV score.
 
-function spotterDisplayPotential(kv){const value=spotterKartPotential(kv);return value===null?'—':String(Math.round(value*10)/10)}
-function spotterQueueColorClass(item){const n=spotterKartPotential(item?.kv);return n===null?'score-unknown':n>=98?'score-gold':n>=90?'score-green':n>=80?'score-orange':'score-red'}
+function spotterQueueRating(kv){
+ // S'appuie sur le référentiel KV déjà utilisé par Analyzer, sans inventer
+ // d'identité à partir du numéro Apex ni calculer un score dans Spotter.
+ const stored=spotterKartPotential(kv);
+ if(stored!==null)return stored;
+ const shared=spotterRegistryRating(kv);
+ return spotterValidScore(shared?.value)?Number(shared.value):null;
+}
+function spotterDisplayPotential(kv){const value=spotterQueueRating(kv);return value===null?'—':String(Math.round(value*10)/10)}
+function spotterQueueColorClass(item){return `score-${spotterScoreTone(spotterQueueRating(item?.kv))}`}
 function spotterQueueCard(item,visualState='next'){
  const score=spotterDisplayPotential(item.kv);
  if(item.status==='reserved')return `<div class="spotter-queue-card reserved spotter-draggable ${item.estimated?'estimated':''}" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart attribué" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.reservedTeam}))}</span><strong>${spotterEscape(spotterDisplayName(item.reservedTeam))}</strong><small>${spotterEscape(spotterOriginLabel(item))}</small><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div>${spotterPitTimerMarkup(item)}</div>`;
  const waiting=visualState==='waiting';
- return `<div class="spotter-queue-card available ${waiting?'waiting ':''}${spotterQueueColorClass(item)} spotter-draggable" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.lastTeam}))}</span><strong>${spotterEscape(spotterOriginLabel(item))}</strong><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div></div>`;
+ return `<div class="spotter-queue-card available ${waiting?'waiting ':'spotter-next-kart '}${spotterQueueColorClass(item)} spotter-draggable" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.lastTeam}))}</span><strong>${spotterEscape(spotterOriginLabel(item))}</strong><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div></div>`;
 }
 // V1869 — PIT IN : lecture directe du pit_timer Apex, comme Focus Endurance V1854.
 // Pas de projection locale ni de valeur issue de l'horloge lissée V1860.
