@@ -186,7 +186,7 @@ def _velocity_google_configured():
 # V7.2.1916: emergency public VIEW access for race day. Never elevate to admin.
 # Intentionally enabled only in this dedicated emergency release; restoring the
 # normal release restores Google authorization. Administrative APIs stay gated.
-VELOCITY_EMERGENCY_PUBLIC = os.environ.get("VELOCITY_EMERGENCY_PUBLIC", "1").strip().lower() in ("1", "true", "yes", "on")
+VELOCITY_EMERGENCY_PUBLIC = False  # V7.2.1923: retour au privé, même si Render conserve le flag de secours
 
 
 def _emergency_public_guard(path):

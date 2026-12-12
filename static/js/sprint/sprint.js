@@ -1,6 +1,17 @@
+// Orientation du support de kart : preference locale, sans appel reseau.
+function velocityRotateFocus(mode){
+ const id=mode==='sprint'?'sprintFocus':'enduranceFocus';
+ const overlay=document.getElementById(id);if(!overlay)return;
+ const flipped=overlay.classList.toggle('velocity-focus-rotated');
+ try{localStorage.setItem('velocity-focus-rotated-'+mode,flipped?'1':'0')}catch(_){}
+}
+function velocityRestoreFocusRotation(mode){
+ const overlay=document.getElementById(mode==='sprint'?'sprintFocus':'enduranceFocus');if(!overlay)return;
+ try{overlay.classList.toggle('velocity-focus-rotated',localStorage.getItem('velocity-focus-rotated-'+mode)==='1')}catch(_){}
+}
 async function openSprintFocus(){
  const overlay=document.getElementById('sprintFocus');if(!overlay)return;
- overlay.classList.add('show');document.body.classList.add('sprint-focus-active');rememberVelocityFocus('sprint');setFocusLandscapeLock(true);focusLastLapDeltaReset('sprint');sprintFocusPenaltyInitialized=false;sprintFocusPenaltySeen.clear();sprintFocusPenaltyAlert=null;sprintFocusPenaltyAlertUntil=0;void maybeAutoFollowBrice();renderSprintFocus();
+ overlay.classList.add('show');velocityRestoreFocusRotation('sprint');document.body.classList.add('sprint-focus-active');rememberVelocityFocus('sprint');setFocusLandscapeLock(true);focusLastLapDeltaReset('sprint');sprintFocusPenaltyInitialized=false;sprintFocusPenaltySeen.clear();sprintFocusPenaltyAlert=null;sprintFocusPenaltyAlertUntil=0;void maybeAutoFollowBrice();renderSprintFocus();
  try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){}
  await lockFocusOrientationForAndroid();
  try{if('wakeLock' in navigator)sprintFocusWakeLock=await navigator.wakeLock.request('screen')}catch(e){}
@@ -13,7 +24,7 @@ async function closeSprintFocus(){
 }
 async function openEnduranceFocus(){
  const overlay=document.getElementById('enduranceFocus');if(!overlay)return;
- overlay.classList.add('show');document.body.classList.add('endurance-focus-active');if(typeof velocityGuestFocusTransition==='function')velocityGuestFocusTransition();rememberVelocityFocus('endurance');setFocusLandscapeLock(true);focusLastLapDeltaReset('endurance');endurancePenaltyInitialized=false;endurancePenaltySeen.clear();endurancePenaltyAlert=null;endurancePenaltyAlertUntil=0;void maybeAutoFollowBrice();renderEnduranceFocus();
+ overlay.classList.add('show');velocityRestoreFocusRotation('endurance');document.body.classList.add('endurance-focus-active');if(typeof velocityGuestFocusTransition==='function')velocityGuestFocusTransition();rememberVelocityFocus('endurance');setFocusLandscapeLock(true);focusLastLapDeltaReset('endurance');endurancePenaltyInitialized=false;endurancePenaltySeen.clear();endurancePenaltyAlert=null;endurancePenaltyAlertUntil=0;void maybeAutoFollowBrice();renderEnduranceFocus();
  try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){}
  await lockFocusOrientationForAndroid();
  try{if('wakeLock' in navigator)enduranceFocusWakeLock=await navigator.wakeLock.request('screen')}catch(e){}

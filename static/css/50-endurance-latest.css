@@ -1257,3 +1257,24 @@ body.iphone-focus-virtual-landscape #enduranceFocus .endurance-focus-last-lap{
 /* V1881 — delta des derniers chronos pendant dix secondes (Focus uniquement). */
 #sprintFocus .sprint-focus-last-lap.focus-lap-delta-good,#enduranceFocus .endurance-focus-last-lap.focus-lap-delta-good{color:var(--green,#21d07a)!important}
 #sprintFocus .sprint-focus-last-lap.focus-lap-delta-bad,#enduranceFocus .endurance-focus-last-lap.focus-lap-delta-bad{color:var(--orange,#ff8a00)!important}
+
+/* V7.2.1923 : ecran Focus reversible pour les supports de kart inverses. */
+#sprintFocus.velocity-focus-rotated,
+#enduranceFocus.velocity-focus-rotated{
+ transform:rotate(180deg)!important;
+ transform-origin:center center!important;
+}
+body.iphone-focus-virtual-landscape #sprintFocus.velocity-focus-rotated,
+body.iphone-focus-virtual-landscape #enduranceFocus.velocity-focus-rotated{
+ transform:translate(-50%,-50%) rotate(270deg)!important;
+}
+#sprintFocus .velocity-focus-rotate,
+#enduranceFocus .velocity-focus-rotate{
+ width:42px;height:42px;min-width:42px;min-height:42px;
+ display:flex;align-items:center;justify-content:center;
+ border:1px solid #3d4656;border-radius:10px;
+ background:#141b25;color:#fff;font-size:30px;font-weight:600;
+ line-height:1;cursor:pointer;touch-action:manipulation;
+}
+#sprintFocus .velocity-focus-rotate:active,
+#enduranceFocus .velocity-focus-rotate:active{background:#26384d}

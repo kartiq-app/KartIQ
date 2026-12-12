@@ -1,4 +1,10 @@
-## V7.2.1922 — Noms et notes KV dans les deux tableaux Analyzer
+## V7.2.1923 — Retour privé
+
+**Après le déploiement** : vérifier que les variables `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `VELOCITY_ALLOWED_EMAILS` (adresse Gmail autorisée) existent dans Render. La variable historique `VELOCITY_EMERGENCY_PUBLIC` est ignorée par cette version ; elle peut être supprimée des variables d’environnement pour éviter toute confusion. Se reconnecter via `/login` avec le compte autorisé. Les anciens liens révoqués ne sont pas réactivés : générer des liens neufs depuis l’administration.
+
+Surveiller les événements Render et les logs d’accès pendant un test sur deux appareils invités, ainsi que l’état CPU/connexions. La panne du 11 décembre n’a pas été attribuée avec certitude à ces connexions. Les modifications Spotter/Focus restent à valider pendant un vrai pit-out et sur iPhone/Android.
+
+## V7.2.1923 — Noms et notes KV dans les deux tableaux Analyzer
 - Le Classement Live lit les mêmes notes serveur que KARTS et réconcilie le KV provisoire par l’identifiant stable de ligne Apex unique.
 - Correspondance limitée au registre SQL et à la même session; jamais de rapprochement à partir du numéro physique du kart Apex.
 - Rafraîchissement du registre disponible même si la carte de droite affiche un autre onglet.

@@ -1,4 +1,8 @@
-## V7.2.1922 — Noms et notes KV dans les deux tableaux Analyzer
+## V7.2.1923 — Connexions privées, sortie Spotter, Focus réversible
+
+Le site nécessite à nouveau le compte Google autorisé ou un lien d’accès universel valide ; accès public d’urgence retiré. Les invités sont limités aux modes accordés et ne peuvent pas modifier les données serveur. La sortie de stands Spotter peut être confirmée malgré un ancien marqueur `inPit` si le live fournit un statut piste et un tour supplémentaire. Le Focus Endurance/Sprint peut être pivoté de 180° par le bouton ⟳, sans changer l’orientation du téléphone.
+
+## V7.2.1923 — Noms et notes KV dans les deux tableaux Analyzer
 - Le Classement Live lit les mêmes notes serveur que KARTS et réconcilie le KV provisoire par l’identifiant stable de ligne Apex unique.
 - Correspondance limitée au registre SQL et à la même session; jamais de rapprochement à partir du numéro physique du kart Apex.
 - Rafraîchissement du registre disponible même si la carte de droite affiche un autre onglet.

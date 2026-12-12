@@ -1483,11 +1483,29 @@ function spotterApexMapEntry(driver){
  return Number.isFinite(row)?(window.velocityApexMap?.rows?.get(row)||null):null;
 }
 function spotterDriverPitState(driver){
+ // Apex MAP peut conserver un indicateur IN apres la reprise de la piste.
+ // Le statut explicite de la grille, lorsqu'il est confirme par une nouvelle
+ // progression des tours, prime sur ce marqueur historique (Spotter uniquement).
+ const raw=String(driver?.status||'').trim().toLowerCase();
+ const entry=spotterApexMapEntry(driver);
+ const key=spotterDriverKey(driver);
+ const laps=Number(driver?.laps??driver?.tours??driver?.lap_count);
+ const memo=spotterPitProgress.get(key);
+ const now=Date.now();
+ if(raw==='pit'){
+  if(Number.isFinite(laps))spotterPitProgress.set(key,{laps,at:now});
+  return 'pit';
+ }
+ if(raw==='track'&&entry?.inPit&&memo&&Number.isFinite(laps)&&laps>memo.laps){
+  // Nouveau passage chrono apres l'entree : preuve de retour en piste.
+  return 'track';
+ }
  const inPit=typeof velocityKartIsInPit==='function'
-  ? velocityKartIsInPit(driver)
-  : (String(driver?.status||'unknown').toLowerCase()==='pit'||Boolean(spotterApexMapEntry(driver)?.inPit));
+  ?velocityKartIsInPit(driver)
+  :(raw==='pit'||Boolean(entry?.inPit));
  return inPit?'pit':'track';
 }
+const spotterPitProgress=new Map();
 // Spotter ne doit pas confondre « kart actuellement IN » avec « nouvelle entrée
 // opérationnelle à traiter ». Une session terminée depuis longtemps peut laisser
 // toute la grille Apex en IN : la Heat Map doit continuer à le montrer, mais cela
@@ -1812,6 +1830,7 @@ function spotterMonitorApex(){
   }else if(previous==='pit'&&status==='track'){
    if(spotterConfirmedPitChange(team,previous,status)){
     changed=spotterProcessPitOut(team,{source:'apex'})||changed;
+    spotterPitProgress.delete(team);
     spotterState.lastDriverStatus[team]=status;
    }
   }else{

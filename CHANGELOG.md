@@ -1,4 +1,12 @@
-## V7.2.1922 — Noms et notes KV dans les deux tableaux Analyzer
+## V7.2.1923 — Retour à Gmail, Spotter sortie stands, Focus 180°
+
+- Mode public d’urgence désactivé dans le code (même si Render conserve une ancienne variable). Connexion Google via `VELOCITY_ALLOWED_EMAILS` rétablie ; les invitations révoquées restent révoquées, création de nouveaux liens nécessaire.
+- Invités : les permissions sont contrôlées côté serveur, les espaces d’exécution restent isolés par invitation ; aucune mutation administrateur ou du registre KV autorisée par les liens invités. La panne Render `i/o timeout` n’a pas été attribuée de façon certaine aux invitations ; vérifier en charge réelle.
+- Spotter : en cas de marqueur MAP IN périmé, une progression de tour après entrée, associée à un statut piste explicite, permet de confirmer la sortie et de libérer la carte réservée. Aucune attribution de kart non confirmée.
+- Focus Endurance/Sprint : bouton de rotation 180° dans le coin supérieur gauche à la place du titre, préférence sauvegardée localement. Compatible avec l’orientation iPhone paysage virtuel.
+- Aucun changement de fréquence de rafraîchissement du live Apex ni de formule Velocity.
+
+## V7.2.1923 — Noms et notes KV dans les deux tableaux Analyzer
 - Le Classement Live lit les mêmes notes serveur que KARTS et réconcilie le KV provisoire par l’identifiant stable de ligne Apex unique.
 - Correspondance limitée au registre SQL et à la même session; jamais de rapprochement à partir du numéro physique du kart Apex.
 - Rafraîchissement du registre disponible même si la carte de droite affiche un autre onglet.
