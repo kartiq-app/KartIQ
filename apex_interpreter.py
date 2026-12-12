@@ -148,10 +148,14 @@ class ApexInterpreter:
         for other in self.labels.values():
             normalized = unicodedata.normalize("NFKD", str(other or "").lower()).encode("ascii", "ignore").decode("ascii")
             normalized_labels.append(re.sub(r"[^a-z0-9]+", " ", normalized).strip())
-        has_team_column = any(any(token in other for token in ("equipe", "team")) and not any(token in other for token in ("pilote", "pilot", "driver")) for other in normalized_labels)
+        # Les championnats FFSA / Ligue Karting IDF emploient « Équipage »
+        # (et non « Équipe ») dans le GRID Apex. Cette colonne identifie
+        # l'équipe et doit alimenter le nom affiché, pas le repli « Ligne Apex ».
+        team_labels = ("equipe", "equipage", "team", "crew")
+        has_team_column = any(any(token in other for token in team_labels) and not any(token in other for token in ("pilote", "pilot", "driver")) for other in normalized_labels)
         if label in pilot_labels and has_team_column:
             field = "pilot"
-        elif any(token in label for token in ("equipe", "team")) and not any(token in label for token in ("pilote", "pilot", "driver")):
+        elif any(token in label for token in team_labels) and not any(token in label for token in ("pilote", "pilot", "driver")):
             field = "name"
 
         # Certaines pistes utilisent un type Apex personnalisé pour cette colonne.

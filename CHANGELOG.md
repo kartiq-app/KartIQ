@@ -1,3 +1,10 @@
+## V7.2.1919 — Reconnaissance des noms « Équipage » sur le live Ligue Karting IDF
+- Le décodeur Apex interprète maintenant les intitulés « Équipage », « Équipe », « Team » et « Crew » comme identités des équipes, y compris si le type de colonne est personnalisé.
+- Corrige le repli « Ligne Apex N » dans Analyzer, Spotter et les cartes de suivi lorsque le championnat utilise « Équipage ».
+- Préserve séparément les colonnes pilote lorsqu’elles existent et les numéros physiques des karts.
+- Aucun changement des chronos, des scores, des transferts KV ni des autorisations temporaires.
+- La réception du live et le retour effectif des noms restent à valider après déploiement.
+
 ## V7.2.1918 — RKO Anthoine Hubert : flux Ligue Karting IDF
 - Met a jour le live RKO depuis `crkart` vers `https://live.apex-timing.com/ligue-karting-idf/`.
 - WebSocket remplace : port 7803 vers 7363, observe en HTTP 101 dans les DevTools fournis par utilisateur le 12/12/2026.

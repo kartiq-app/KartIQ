@@ -1,3 +1,7 @@
+## V7.2.1919 — Correctif noms Équipage Ligue Karting IDF
+
+Le libellé de colonne Apex `Équipage` est maintenant décodé comme `name`, ce qui élimine le repli `Ligne Apex N` une fois les noms transmis par Apex. Ne change pas le flux ni l’identité des karts. Accès public temporaire maintenu : à refermer après la course.
+
 ## V7.2.1918 — RKO Anthoine Hubert (Ligue Karting IDF)
 
 Live : https://live.apex-timing.com/ligue-karting-idf/ ; WebSocket : `wss://live-data.apex-timing.com:7363/` (HTTP 101 sur capture du 12/12/2026). Identifiant historique du circuit conserve. Verification des chronos a effectuer pendant la session. Mode public temporaire de V7.2.1917 toujours actif.
