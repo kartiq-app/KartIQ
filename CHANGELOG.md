@@ -1,4 +1,11 @@
-## V7.2.1926 — Analyzer mobile : radar et classement compact (12/12/2026)
+## V7.2.1927 — Analyzer mobile : informations, météo, scores
+
+- Tableau Pénalités et informations compact, sans chevauchement sur iPhone.
+- Météo masquée uniquement dans Analyzer mobile portrait.
+- Colonnes VELOCITY et LIVE rétablies dans le classement Live mobile, en réutilisant les notes existantes et sans changer le calcul.
+- Le rendu desktop et les moteurs Apex/Spotter/KV restent inchangés.
+
+## V7.2.1927 — Analyzer mobile : radar et classement compact (12/12/2026)
 
 - Radar plein écran mobile repositionné en haut et liste des rythmes rendue visible sous le radar avec défilement vertical.
 - Classement Live portrait : boutons STATS masqués, lignes réduites, colonnes essentielles compactées sans défilement horizontal.

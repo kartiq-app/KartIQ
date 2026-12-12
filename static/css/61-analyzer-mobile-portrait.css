@@ -312,7 +312,7 @@ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sec
   min-width:690px!important;
 }
 
-/* V7.2.1926 — Radar plein écran sur téléphone : radar en haut,
+/* V7.2.1927 — Radar plein écran sur téléphone : radar en haut,
    rythmes de TOUS les pilotes sous la carte, liste défilante verticalement.
    La vue ordinateur en deux colonnes n'est pas modifiée. */
 @media (max-width:700px){
@@ -376,7 +376,7 @@ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sec
  .map-focus-row>span:nth-child(3){min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
 }
 
-/* V7.2.1926 — Classement Analyzer sur iPhone : pas de défilement horizontal.
+/* V7.2.1927 — Classement Analyzer sur iPhone : pas de défilement horizontal.
    STATS est absent sur smartphone uniquement, il reste utilisable sur ordinateur.
    Priorité aux tours/chronos/écarts lisibles ; les colonnes moins utiles en portrait
    restent disponibles en mode paysage ou sur ordinateur. */
@@ -457,4 +457,104 @@ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sec
  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table .analyzer-laps-btn{display:none!important}
  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(8),
  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.pit-ranking-mode :is(th,td):nth-child(5){display:none!important}
+}
+
+
+/* V7.2.1927 — Analyzer iPhone SE: informations lisibles, météo masquée,
+   notes Velocity/Perf live restaurées sans défilement horizontal. */
+@media (max-width:700px) and (orientation:portrait){
+  /* La météo reste présente dans le DOM (pour le desktop), mais pas à l'écran mobile. */
+  body[data-app-mode="analyzer"] #analyzerWeatherCard{display:none!important}
+
+  /* Pénalités et informations Apex: trois éléments réels par ligne.
+     Supprime les pistes invisibles et les min-width desktop qui provoquaient
+     le chevauchement visible sur iPhone SE. */
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel{min-width:0!important;overflow:hidden!important}
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-table{
+    width:100%!important;min-width:0!important;max-width:100%!important;
+    overflow-x:hidden!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel :is(.analyzer-penalties-head,.analyzer-penalty-row){
+    display:grid!important;grid-template-columns:48px 34px minmax(0,1fr)!important;
+    min-width:0!important;width:100%!important;max-width:100%!important;
+    box-sizing:border-box!important;column-gap:3px!important;
+    padding:0 6px!important;align-items:center!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-head{
+    min-height:25px!important;height:25px!important;font-size:8px!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalty-row{
+    min-height:27px!important;height:auto!important;padding-block:4px!important;
+    font-size:10px!important;line-height:1.15!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-head>span:nth-child(1),
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalty-row>span:nth-child(1){grid-column:1!important}
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-head>span:nth-child(2),
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalty-row>span:nth-child(2){grid-column:2!important}
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-head>span:nth-child(3),
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalty-row>span:nth-child(3){grid-column:3!important}
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalty-row>span{
+    min-width:0!important;margin:0!important;padding:0!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    font-size:10px!important;line-height:1.15!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalty-combined,
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalty-combined :is(.analyzer-penalty-team,.analyzer-penalty-text,.analyzer-penalty-separator){
+    font-size:10px!important;line-height:1.15!important;white-space:nowrap!important;
+    padding:0!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-list{
+    max-height:220px!important;overflow-x:hidden!important;overflow-y:auto!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-title{
+    min-height:35px!important;padding:4px 8px!important;gap:4px!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-title .analyzer-static-ranking-tab{
+    font-size:11px!important;white-space:nowrap!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-title small{font-size:8px!important}
+
+  /* 11 colonnes visibles: POS, IN, KART, KV, VELOCITY, LIVE,
+     ÉQUIPE, TOURS, DERNIER, MEILLEUR, ÉCART.
+     Les notes proviennent des mêmes cellules que le classement PC. */
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode{
+    width:100%!important;min-width:0!important;table-layout:fixed!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(5),
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(6){
+    display:table-cell!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td){
+    padding-left:1px!important;padding-right:1px!important;
+    font-size:8px!important;letter-spacing:0!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th{font-size:6.5px!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode .a-note{
+    min-width:0!important;max-width:none!important;font-size:8px!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;
+    font-variant-numeric:tabular-nums!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode .a-team{
+    width:24%!important;font-size:8px!important;padding-left:2px!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(1){width:5%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(2){width:4%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(3){width:6%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(4){width:7%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(5){width:9%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(6){width:8%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(7){width:24%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(9){width:6%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(11){width:12%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(12){width:12%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(14){width:7%!important}
+  /* Mobile seulement: libellés courts, signification identique. */
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th:nth-child(5),
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th:nth-child(6){font-size:0!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th:nth-child(5)::after{
+    content:"VELOCITY";font-size:6px;letter-spacing:-.3px;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th:nth-child(6)::after{
+    content:"LIVE";font-size:7px;
+  }
 }

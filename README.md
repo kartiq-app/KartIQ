@@ -1,4 +1,4 @@
-## V7.2.1926 — Optimisation Analyzer mobile
+## V7.2.1927 — Optimisation Analyzer mobile
 
 La Heat Map en plein écran sur smartphone place le radar au-dessus des rythmes de tous les pilotes, consultables par défilement vertical. Les classements Live/stands/secteurs en portrait sont compactés, et les boutons STATS n’y sont plus affichés. La version PC ne change pas.
 

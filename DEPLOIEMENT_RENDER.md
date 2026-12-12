@@ -1,4 +1,4 @@
-## V7.2.1926 — Déploiement
+## V7.2.1927 — Déploiement
 
 CSS Analyzer smartphone : radar plein écran et classements compacts. Mettre à jour tous les fichiers, conserver les variables d’environnement et laisser la base PostgreSQL intacte. Tester sur iPhone SE portrait puis sur ordinateur.
 
