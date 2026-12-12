@@ -1,3 +1,12 @@
+## V7.2.1924 — Audit accès invités et stabilité (12/12/2026)
+
+- Accès invités vérifié une fois par requête HTTP, décision jamais conservée entre requêtes ; révocation et expiration toujours contrôlées côté serveur.
+- Résilience aux erreurs réseau temporaires lors du contrôle des autorisations, sans prolonger un accès expiré ou révoqué.
+- Spotter invité en lecture seule : pas de boucle de monitoring, bail, écriture ou seed KV en arrière-plan ; lecture uniquement lorsque le mode Spotter est visible.
+- Boucle chronos Apex et polling 250 ms conservés sans ralentissement.
+- Sécurité Gmail administrateur et liens privés conservés, aucune révocation globale automatique.
+- Ce correctif n'est pas une garantie contre les incidents réseau/Render ; tests multi-appareils et métriques production restent indispensables.
+
 ## V7.2.1923 — Retour privé
 
 **Après le déploiement** : vérifier que les variables `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `VELOCITY_ALLOWED_EMAILS` (adresse Gmail autorisée) existent dans Render. La variable historique `VELOCITY_EMERGENCY_PUBLIC` est ignorée par cette version ; elle peut être supprimée des variables d’environnement pour éviter toute confusion. Se reconnecter via `/login` avec le compte autorisé. Les anciens liens révoqués ne sont pas réactivés : générer des liens neufs depuis l’administration.
@@ -236,3 +245,16 @@ Tests locaux : `python -m unittest discover -s tests -p 'test_registry_isolation
 V7.2.1890 : Velocity Lab nécessite un démarrage manuel explicite. Les collectes déjà actives se poursuivent après redéploiement et restent soumises au plafond de durée ; les nouveaux Recorder Lab se clôturent après une fin de course Apex vérifiée. Aucune suppression des historiques.
 
 V7.2.1891 : Terminer Karts archive le registre et crée une activité vide ; seuls les Recorders KV dédiés sont arrêtés. Les Session Course continuent, sans produire de notes KV tant que Karts n’est pas explicitement activé.
+
+## Procédure de validation des invitations — V7.2.1924
+
+1. Vérifier dans Render que KartIQ est `Live` et que PostgreSQL `velocity-recorder` est disponible.
+2. Ouvrir Velocity avec le Gmail administrateur, choisir un circuit et vérifier que les chronos continuent d'arriver en direct.
+3. Créer un lien de test A (modes Sprint/Endurance, 1 h) et l'ouvrir dans Safari iPhone.
+4. Créer un lien B (nom distinct) et l'ouvrir sur un deuxième appareil ; vérifier que le circuit sélectionné par B ne modifie ni celui de A ni celui de l'administrateur.
+5. Révoquer A, vérifier qu'il reçoit le refus HTTP 403 lors du prochain contrôle ; B et l'administrateur doivent continuer de fonctionner.
+6. Simuler une coupure réseau brève sur B : son interface ne doit pas interpréter une erreur 503/timeout comme une révocation, puis doit retrouver son état lorsque le serveur répond.
+7. Ouvrir Render > KartIQ > Metrics pendant les essais, observer CPU, mémoire, instances et requêtes sur 5 à 10 minutes ; arrêter les invitations si l'instance devient indisponible.
+8. Revenir au déploiement précédent via Deploys en cas de régression. Ne jamais supprimer PostgreSQL, et ne jamais activer le mode public d'urgence pour corriger une panne serveur.
+
+La fréquence de rafraîchissement du classement Apex reste à 250 ms ; les accès invités n'activent pas de travail de fond Spotter en l'absence d'ouverture explicite du mode Spotter.

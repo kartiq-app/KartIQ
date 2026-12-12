@@ -2561,6 +2561,24 @@ function spotterRunMetricsCycle(){
  }
 }
 function spotterStartScheduledWork(){
+ // Read-only invitations must NOT run the Spotter writer/lease/monitor loop
+ // in the background. Their live Apex socket and the 250ms timing loop are
+ // unaffected. The Spotter view can still read its isolated state on demand.
+ if(window.VELOCITY_INVITED_ACCESS&&!window.VELOCITY_PUBLIC_VIEW){
+  loadSpotterFoundation(); // Initialisation locale uniquement, sans bail ni ecriture SQL
+  setInterval(()=>{
+   if(window.VELOCITY_GUEST_ENDED||!document.body.classList.contains('current-spotter'))return;
+   void spotterPullSharedState();
+  },2500);
+  setInterval(()=>{
+   if(window.VELOCITY_GUEST_ENDED||!document.body.classList.contains('current-spotter'))return;
+   void spotterPullRegistry();
+  },5000);
+  setInterval(()=>{
+   if(document.body.classList.contains('current-spotter'))updateSpotterLiveTimers();
+  },1000);
+  return;
+ }
  loadSpotterFoundation();
  spotterPullSharedState({force:true});
  spotterPullRegistry();

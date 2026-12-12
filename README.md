@@ -1,3 +1,12 @@
+## V7.2.1924 — Audit accès invités et stabilité (12/12/2026)
+
+- Accès invités vérifié une fois par requête HTTP, décision jamais conservée entre requêtes ; révocation et expiration toujours contrôlées côté serveur.
+- Résilience aux erreurs réseau temporaires lors du contrôle des autorisations, sans prolonger un accès expiré ou révoqué.
+- Spotter invité en lecture seule : pas de boucle de monitoring, bail, écriture ou seed KV en arrière-plan ; lecture uniquement lorsque le mode Spotter est visible.
+- Boucle chronos Apex et polling 250 ms conservés sans ralentissement.
+- Sécurité Gmail administrateur et liens privés conservés, aucune révocation globale automatique.
+- Ce correctif n'est pas une garantie contre les incidents réseau/Render ; tests multi-appareils et métriques production restent indispensables.
+
 ## V7.2.1923 — Connexions privées, sortie Spotter, Focus réversible
 
 Le site nécessite à nouveau le compte Google autorisé ou un lien d’accès universel valide ; accès public d’urgence retiré. Les invités sont limités aux modes accordés et ne peuvent pas modifier les données serveur. La sortie de stands Spotter peut être confirmée malgré un ancien marqueur `inPit` si le live fournit un statut piste et un tour supplémentaire. Le Focus Endurance/Sprint peut être pivoté de 180° par le bouton ⟳, sans changer l’orientation du téléphone.

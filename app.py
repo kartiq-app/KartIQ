@@ -21,7 +21,7 @@ try:
 except ImportError:
     websocket = None
 
-from flask import Flask, jsonify, render_template, request, send_file, session, redirect, url_for, abort, has_request_context
+from flask import Flask, jsonify, render_template, request, send_file, session, redirect, url_for, abort, has_request_context, g
 
 try:
     import qrcode
@@ -1468,9 +1468,17 @@ def _velocity_access_device_id():
 
 
 def _velocity_access_grant():
-    """Server-authoritative grant, checked for revocation and expiry on each request."""
+    """Validate on every HTTP request; reuse that decision inside the SAME request.
+
+    Access rights are never cached across requests. A revoke/expiry therefore
+    keeps the existing shared-store refresh semantics (<= 2 seconds), while
+    index, workspace, state and guard no longer repeat the SQL-backed lookup.
+    """
     if not has_request_context() or VELOCITY_EMERGENCY_PUBLIC:
         return None
+    if hasattr(g, "velocity_validated_grant"):
+        return g.velocity_validated_grant
+    g.velocity_validated_grant = None
     device_id = _velocity_access_device_id()
     if not device_id:
         return None
@@ -1483,8 +1491,9 @@ def _velocity_access_grant():
                 and now_ms < int(grant.get("expires_at_ms") or 0)
                 and set(grant.get("modes") or []).issubset(VELOCITY_ACCESS_MODES)
                 and bool(grant.get("modes"))):
-                return deepcopy(grant)
-    return None
+                g.velocity_validated_grant = deepcopy(grant)
+                break
+    return g.velocity_validated_grant
 
 
 def _velocity_access_public(grant):

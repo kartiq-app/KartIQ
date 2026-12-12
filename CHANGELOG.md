@@ -1,3 +1,12 @@
+## V7.2.1924 — Audit accès invités et stabilité (12/12/2026)
+
+- Accès invités vérifié une fois par requête HTTP, décision jamais conservée entre requêtes ; révocation et expiration toujours contrôlées côté serveur.
+- Résilience aux erreurs réseau temporaires lors du contrôle des autorisations, sans prolonger un accès expiré ou révoqué.
+- Spotter invité en lecture seule : pas de boucle de monitoring, bail, écriture ou seed KV en arrière-plan ; lecture uniquement lorsque le mode Spotter est visible.
+- Boucle chronos Apex et polling 250 ms conservés sans ralentissement.
+- Sécurité Gmail administrateur et liens privés conservés, aucune révocation globale automatique.
+- Ce correctif n'est pas une garantie contre les incidents réseau/Render ; tests multi-appareils et métriques production restent indispensables.
+
 ## V7.2.1923 — Retour à Gmail, Spotter sortie stands, Focus 180°
 
 - Mode public d’urgence désactivé dans le code (même si Render conserve une ancienne variable). Connexion Google via `VELOCITY_ALLOWED_EMAILS` rétablie ; les invitations révoquées restent révoquées, création de nouveaux liens nécessaire.

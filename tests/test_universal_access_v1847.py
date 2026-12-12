@@ -103,6 +103,22 @@ class AccessStaticTests(unittest.TestCase):
             finally:
                 store._conn.close()
 
+    def test_v1924_guest_runtime_safety_guards(self):
+        src = (ROOT / 'app.py').read_text()
+        js = (ROOT / 'static/js/endurance/analyzer.js').read_text()
+        spotter = (ROOT / 'static/js/spotter/spotter.js').read_text()
+        assert 'hasattr(g, "velocity_validated_grant")' in src
+        assert 'g.velocity_validated_grant = deepcopy(grant)' in src
+        assert 'if(r.status===401||r.status===403||r.status===410)' in js
+        assert 'velocityAccessCheckBusy' in js
+        assert 'velocityAccessLastGoodAt=Date.now()' in js
+        assert 'window.VELOCITY_INVITED_ACCESS&&!window.VELOCITY_PUBLIC_VIEW' in spotter
+        guest = spotter.split('function spotterStartScheduledWork(){',1)[1].split('loadSpotterFoundation();',1)[0]
+        assert 'spotterRenewMonitorLease' not in guest
+        assert 'spotterMonitorApex' not in guest
+        assert 'return;' in guest
+        assert 'setInterval(load,250)' in (ROOT / 'static/js/core/bootstrap.js').read_text()
+
     def test_python_syntax(self):
         ast.parse((ROOT / 'app.py').read_text())
 

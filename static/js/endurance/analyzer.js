@@ -6153,7 +6153,31 @@ function velocityApplyAccess(data){
  // Users choose their circuit, see the full rankings, then tap any driver.
  if(currentMode!=='home'&&!modes.includes(currentMode))showHome();
 }
-async function velocityAccessCheck(){try{const r=await fetch('/api/access/me',{cache:'no-store'}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Accès expiré');velocityApplyAccess(d)}catch(e){velocityAccessModes=[];window.VELOCITY_ACCESS_MODES=[];window.VELOCITY_GUEST_ENDED=true;closeApexBrowserSocket();velocityShowDeviceGate('Accès Velocity indisponible','Impossible de vérifier les autorisations.','Ouvrez un nouveau lien d’accès.')}}
+let velocityAccessCheckBusy=false,velocityAccessLastGoodAt=0;
+async function velocityAccessCheck(){
+ if(velocityAccessCheckBusy)return;velocityAccessCheckBusy=true;
+ try{
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
+  let r;
+  try{r=await fetch('/api/access/me',{cache:'no-store',signal:controller.signal})}finally{clearTimeout(timeout)}
+  // Revoked/expired invitation: immediate stop, never keep access via grace.
+  if(r.status===401||r.status===403||r.status===410){
+   velocityAccessModes=[];window.VELOCITY_ACCESS_MODES=[];window.VELOCITY_GUEST_ENDED=true;
+   closeApexBrowserSocket();velocityShowDeviceGate('Accès Velocity terminé','Invitation expirée ou révoquée.','Demandez un nouveau lien.');return;
+  }
+  if(!r.ok)throw Error(`Vérification indisponible (${r.status})`);
+  const d=await r.json();
+  if(!d.ok)throw Error(d.error||'Accès indisponible');
+  velocityAccessLastGoodAt=Date.now();velocityApplyAccess(d);
+ }catch(e){
+  // A transient network/Render error is not proof of revocation. Keep the
+  // already-authorized screen; server APIs will still reject revoked grants.
+  console.warn('[Velocity] Vérification accès invité temporairement indisponible',e);
+  if(!velocityAccessLastGoodAt){
+   velocityShowDeviceGate('Connexion à Velocity','Réseau temporairement indisponible, nouvelle tentative automatique…','Laissez cet écran ouvert.');
+  }
+ }finally{velocityAccessCheckBusy=false}
+}
 function velocityAccessBootstrap(){
  const isGuest=Boolean(window.VELOCITY_INVITED_ACCESS);
  const btn=document.getElementById('velocityAccessRedeemButton');if(btn)btn.hidden=!isGuest;
