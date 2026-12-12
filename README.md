@@ -1,4 +1,14 @@
-## V7.2.1915 — Notes KV cohérentes entre les deux tableaux
+## V7.2.1916 — MODE COURSE PUBLIC TEMPORAIRE
+
+- Mode public d'urgence **activé par défaut dans cette archive**, sans connexion Gmail pour consulter le live. Attention : l'URL est accessible publiquement.
+- Routes sensibles (administration, base de données, sessions, exports, enregistrements et changements d'accès) toujours protégées par le compte administrateur Google.
+- Liens d'invitation et anciens cookies d'accès désactivés immédiatement ; révocation persistante des invitations et liens réalisée dans une tâche séparée après démarrage, uniquement si PostgreSQL répond.
+- Chronos Apex prioritaires ; aucun nouveau Recorder lancé pour les visiteurs publics. Pas de modification des algorithmes Velocity.
+- Le mode public ne fournit PAS l'accès administrateur, la création de Sessions Course, la configuration ou la gestion des transferts de KV. Les visiteurs ont un accès de consultation du live.
+- Pour revenir au privé : déployer la version privée précédente V7.2.1915 (ou remplacer VELOCITY_EMERGENCY_PUBLIC par 0 sur Render). **Les liens révoqués resteront révoqués** et devront être recréés.
+- AVERTISSEMENT : le mode public ne corrige pas la cause du timeout TCP Render, qui nécessite un diagnostic indépendant.
+
+## V7.2.1916 — Notes KV cohérentes entre les deux tableaux
 
 La carte KARTS et le classement Live peuvent désormais partager le snapshot SQL actif sur correspondance unique de l’équipe, sans déduire le KV du numéro Apex.
 

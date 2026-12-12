@@ -1,8 +1,18 @@
+## V7.2.1916 — MODE COURSE PUBLIC TEMPORAIRE
+
+- Mode public d'urgence **activé par défaut dans cette archive**, sans connexion Gmail pour consulter le live. Attention : l'URL est accessible publiquement.
+- Routes sensibles (administration, base de données, sessions, exports, enregistrements et changements d'accès) toujours protégées par le compte administrateur Google.
+- Liens d'invitation et anciens cookies d'accès désactivés immédiatement ; révocation persistante des invitations et liens réalisée dans une tâche séparée après démarrage, uniquement si PostgreSQL répond.
+- Chronos Apex prioritaires ; aucun nouveau Recorder lancé pour les visiteurs publics. Pas de modification des algorithmes Velocity.
+- Le mode public ne fournit PAS l'accès administrateur, la création de Sessions Course, la configuration ou la gestion des transferts de KV. Les visiteurs ont un accès de consultation du live.
+- Pour revenir au privé : déployer la version privée précédente V7.2.1915 (ou remplacer VELOCITY_EMERGENCY_PUBLIC par 0 sur Render). **Les liens révoqués resteront révoqués** et devront être recréés.
+- AVERTISSEMENT : le mode public ne corrige pas la cause du timeout TCP Render, qui nécessite un diagnostic indépendant.
+
 > **Karting Philippe Lavilledieu** : ajouté au catalogue avec le WebSocket `wss://live-data.apex-timing.com:10163/` (HTTP 101 confirmé sur capture du 09/12/2026). Les chronos seront à tester pendant un live actif. Aucun changement de variable Render nécessaire.
 
 > **Gran Canaria** : endpoint WebSocket intégré `wss://live-data.apex-timing.com:9183/` (handshake 101 confirmé le 05/12/2026). La variable `VELOCITY_GRANCANARIA_WEBSOCKET_URL` reste facultative en cas de changement du port. Réception effective des données à confirmer lors d’un live actif.
 
-> Version de livraison : **V7.2.1915** — harmonisation des couleurs des chronos et des notes avec Apex Timing.
+> Version de livraison : **V7.2.1916** — harmonisation des couleurs des chronos et des notes avec Apex Timing.
 
 > Version de livraison : **V7.2.1896** — correction onglet Historique KV dans le template Flask et filtrage visuel des collecteurs KV.
 

@@ -183,6 +183,66 @@ def _velocity_allowed_emails():
 def _velocity_google_configured():
     return bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET"))
 
+# V7.2.1916: emergency public VIEW access for race day. Never elevate to admin.
+# Intentionally enabled only in this dedicated emergency release; restoring the
+# normal release restores Google authorization. Administrative APIs stay gated.
+VELOCITY_EMERGENCY_PUBLIC = os.environ.get("VELOCITY_EMERGENCY_PUBLIC", "1").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _emergency_public_guard(path):
+    """Minimal public timing access. Never expose admin, SQL, recordings or sessions."""
+    if path == "/" or path.startswith("/static/") or path == "/favicon.ico":
+        return True
+    if request.method in ("GET", "HEAD") and path in (
+        "/api/state", "/api/weather", "/api/access/me",
+        "/api/analyzer-rules", "/api/analyzer-strategy",
+    ):
+        return True
+    if request.method == "POST" and path in (
+        "/api/apex/frame", "/api/apex/status",
+    ):
+        # Browser Apex decoding is necessary for live display. No admin writes.
+        if request.content_length and request.content_length > 524288:
+            return False
+        return True
+    return False
+
+
+def _emergency_revoke_access_records():
+    """Revoke historical grants/invites in persistent team state, without touching races.
+
+    Runs outside request handling, and never blocks live or startup if SQL is down.
+    Old links are *also* rejected immediately in request middleware.
+    """
+    if not VELOCITY_EMERGENCY_PUBLIC:
+        return
+    try:
+        global TEAM_DATA
+        _get_recorder_manager()
+        _refresh_team_data()
+        with TEAM_DATA_LOCK:
+            snapshot = deepcopy(TEAM_DATA)
+            count = 0
+            for record in (TEAM_DATA.get("access_grants") or {}).values():
+                if isinstance(record, dict) and not record.get("revoked"):
+                    record["revoked"] = True
+                    count += 1
+            for record in (TEAM_DATA.get("invites") or {}).values():
+                if isinstance(record, dict) and not record.get("revoked"):
+                    record["revoked"] = True
+                    count += 1
+            if count:
+                try:
+                    _save_team_data(TEAM_DATA, force_db=True, strict_db=True)
+                except Exception:
+                    TEAM_DATA = snapshot
+                    app.logger.exception("EMERGENCY: cannot persist revoked invitations")
+                    return
+            app.logger.warning("EMERGENCY PUBLIC: %s grants/invitations revoked; privileged routes still protected", count)
+    except Exception:
+        app.logger.exception("EMERGENCY: grant cleanup failed (all old links remain blocked)")
+
+
 def _velocity_is_authorized():
     email = str(session.get("velocity_email") or "").strip().lower()
     return bool(email and email in _velocity_allowed_emails())
@@ -1397,7 +1457,7 @@ def _velocity_access_device_id():
 
 def _velocity_access_grant():
     """Server-authoritative grant, checked for revocation and expiry on each request."""
-    if not has_request_context():
+    if not has_request_context() or VELOCITY_EMERGENCY_PUBLIC:
         return None
     device_id = _velocity_access_device_id()
     if not device_id:
@@ -1654,6 +1714,8 @@ def revoke_access_grant(grant_id):
 
 @app.get("/access/<token>")
 def access_invitation(token):
+    if VELOCITY_EMERGENCY_PUBLIC:
+        return redirect("/")
     # The access link only displays the universal Velocity onboarding screen.
     # Device activation requires a POST to avoid link-preview bot claims.
     digest = hashlib.sha256(str(token).encode()).hexdigest() if len(str(token)) >= 32 else ""
@@ -1736,6 +1798,8 @@ def activate_access_grant():
 
 @app.get("/api/access/me")
 def access_me():
+    if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized():
+        return jsonify(ok=True, admin=False, public=True, modes=sorted(VELOCITY_ACCESS_MODES))
     if _velocity_is_authorized():
         return jsonify(ok=True, admin=True, modes=sorted(VELOCITY_ACCESS_MODES))
     grant = _velocity_access_grant()
@@ -1754,9 +1818,18 @@ def velocity_private_access_guard():
         # Explicitly retire the entire Velocity Pilote and historical /join role system.
         return ("Ancien lien Velocity désactivé. Demandez une invitation Accès Velocity.", 410)
     if path.startswith("/access/") or path == "/api/access/activate":
+        if VELOCITY_EMERGENCY_PUBLIC:
+            return redirect("/") if path.startswith("/access/") else ("Invitations suspendues", 403)
         return None
     if _velocity_is_authorized():
         return None
+    if VELOCITY_EMERGENCY_PUBLIC:
+        # Everyone can VIEW live timing without Gmail, never access protected APIs.
+        if _emergency_public_guard(path):
+            return None
+        if path.startswith("/api/") or path.startswith("/static/"):
+            return ("Mode course public : action administrative interdite", 403)
+        return redirect("/")
     # Existing member pairing remains available, but does not unlock live or
     # privileged APIs without a newly issued, server-validated grant.
     if path.startswith("/invite/"):
@@ -1803,8 +1876,8 @@ def index():
         _workspace_for_authorized_email(create=True)
     return render_template(
         "index.html", app_version=APP_VERSION, race_access_role="", race_access_token="", velocity_invite_token="",
-        velocity_workspace_id=_current_workspace_id(create=True), velocity_account_email=str(session.get("velocity_email") or ""),
-        velocity_grant=_velocity_access_public(_velocity_access_grant()) if not _velocity_is_authorized() else None,
+        velocity_workspace_id=("PUBLIC-EMERGENCY" if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized() else _current_workspace_id(create=True)), velocity_account_email=str(session.get("velocity_email") or ""),
+        velocity_grant=({"id":"PUBLIC-EMERGENCY","name":"Accès course public","modes":["qualification","sprint","endurance","spotter","analyzer"],"workspace_id":"PUBLIC-EMERGENCY","expires_at_ms":4102444800000} if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized() else _velocity_access_public(_velocity_access_grant()) if not _velocity_is_authorized() else None),
     )
 
 
@@ -3080,6 +3153,12 @@ def get_state():
     # cannot hide a new Apex chrono. No debounce, no throttling of the live.
     data = payload()
     grant = _velocity_access_grant() if not _velocity_is_authorized() else None
+    if VELOCITY_EMERGENCY_PUBLIC and not _velocity_is_authorized():
+        data["driver_message"] = None
+        data["analyzer_rules"] = None
+        data["analyzer_strategy"] = None
+        data["spotter"] = {}
+        data["workspace"] = {"id": "PUBLIC-EMERGENCY", "owner": False, "can_manage": False}
     if grant:
         # Keep public timing grid for last-lap comparison. Never expose internal
         # admin workspace, team management, private messaging or strategy.
@@ -4203,6 +4282,8 @@ def clear_alert():
 
 
 threading.Timer(2.0, _resume_velocity_recorders).start()
+if VELOCITY_EMERGENCY_PUBLIC:
+    threading.Timer(4.0, _emergency_revoke_access_records).start()
 
 if __name__ == "__main__":
     desktop_url = "http://127.0.0.1:8200"
