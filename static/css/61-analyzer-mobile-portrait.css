@@ -514,7 +514,7 @@ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sec
   }
   body[data-app-mode="analyzer"] #analyzerPenaltiesPanel .analyzer-penalties-title small{font-size:8px!important}
 
-  /* 11 colonnes visibles: POS, IN, KART, KV, VELOCITY, LIVE,
+  /* 11 colonnes visibles dans la V7.2.1927 (KV sera masque en V7.2.1928): POS, IN, KART, KV, VELOCITY, LIVE,
      ÉQUIPE, TOURS, DERNIER, MEILLEUR, ÉCART.
      Les notes proviennent des mêmes cellules que le classement PC. */
   body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode{
@@ -557,4 +557,41 @@ body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.sec
   body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th:nth-child(6)::after{
     content:"LIVE";font-size:7px;
   }
+}
+
+
+/* V7.2.1928 — Analyzer portrait: supprime KV uniquement sur mobile.
+   Repartit la largeur sur Velocity, Live et les chronos/écarts, sans modifier
+   l'affichage PC ou les donnees renvoyees par Apex/SQL. */
+@media (max-width:700px) and (orientation:portrait){
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(4){
+    display:none!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td){
+    font-size:9.25px!important;
+    padding-inline:1px!important;
+    font-variant-numeric:tabular-nums!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode th{
+    font-size:7px!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode .a-note{
+    font-size:9.5px!important;
+  }
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode .a-team{
+    width:22%!important;
+    font-size:9px!important;
+    padding-left:2px!important;
+  }
+  /* Somme des dix colonnes visibles = 100 %. */
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(1){width:5%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(2){width:3%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(3){width:6%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(5){width:10%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(6){width:9%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(7){width:22%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(9){width:6%!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(11){width:13%!important;font-size:10px!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(12){width:14%!important;font-size:10px!important}
+  body[data-app-mode="analyzer"] #analyzerRankingPanel .analyzer-ranking-table.general-ranking-mode :is(th,td):nth-child(14){width:12%!important;font-size:10px!important}
 }

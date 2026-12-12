@@ -1,3 +1,6 @@
+## V7.2.1928 — Analyzer mobile
+Dans le classement Live en portrait sur téléphone, la colonne KV est masquée pour agrandir les chronos et les écarts. La version ordinateur et le mode paysage conservent les colonnes d'origine.
+
 ## V7.2.1927 — Optimisation Analyzer mobile
 
 La Heat Map en plein écran sur smartphone place le radar au-dessus des rythmes de tous les pilotes, consultables par défilement vertical. Les classements Live/stands/secteurs en portrait sont compactés, et les boutons STATS n’y sont plus affichés. La version PC ne change pas.

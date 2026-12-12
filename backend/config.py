@@ -6,7 +6,7 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1927"
+APP_VERSION = "7.2.1928"
 APP_RELEASE_NAME = "SPOTTER COULEURS ET LIGNE DE SORTIE"
 
 

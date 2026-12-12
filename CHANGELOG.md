@@ -1,3 +1,9 @@
+## V7.2.1928 — Classement mobile plus lisible
+- Analyzer portrait uniquement : colonne KV masquée (elle reste disponible sur PC et en paysage).
+- Répartition du tableau sur 10 colonnes, avec caractères agrandis pour Dernier, Meilleur et Écart.
+- Velocity et Live conservés, sans changement du moteur de scores ni de la collecte Apex.
+- Version applicative, cache PWA et manifeste synchronisés.
+
 ## V7.2.1927 — Analyzer mobile : informations, météo, scores
 
 - Tableau Pénalités et informations compact, sans chevauchement sur iPhone.

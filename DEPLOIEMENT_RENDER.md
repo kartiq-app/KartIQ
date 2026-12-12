@@ -1,3 +1,6 @@
+## V7.2.1928 — Contrôle après déploiement
+En portrait iPhone SE : vérifier l'absence de KV dans le classement Live, la présence de Velocity et Live, et la lisibilité des colonnes Dernier, Meilleur et Écart sans défilement horizontal. Vérifier également l'absence de régression sur ordinateur.
+
 ## V7.2.1927 — Déploiement
 
 CSS Analyzer smartphone : radar plein écran et classements compacts. Mettre à jour tous les fichiers, conserver les variables d’environnement et laisser la base PostgreSQL intacte. Tester sur iPhone SE portrait puis sur ordinateur.
