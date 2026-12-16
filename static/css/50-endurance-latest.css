@@ -1278,3 +1278,46 @@ body.iphone-focus-virtual-landscape #enduranceFocus.velocity-focus-rotated{
 }
 #sprintFocus .velocity-focus-rotate:active,
 #enduranceFocus .velocity-focus-rotate:active{background:#26384d}
+
+/* V7.2.1929 — PIT IN: avertissements centraux sans masquer l'horloge Apex.
+   PIT OUT conserve le message de durée officielle déjà existant. */
+#enduranceFocus .endurance-pit-safety {
+  position:absolute; inset:10% 5% 16%; z-index:1; display:none;
+  align-items:center; justify-content:center; flex-direction:column;
+  gap:clamp(12px,3.8vh,38px); text-align:center; pointer-events:none;
+  color:#fff; box-sizing:border-box;
+}
+#enduranceFocus .pit-in-active .endurance-pit-safety {display:flex}
+#enduranceFocus .endurance-pit-safety-instruction,
+#enduranceFocus .endurance-pit-safety-warning {
+  display:flex; align-items:center; justify-content:center;
+  gap:clamp(10px,2.4vw,25px); width:100%; max-width:1100px;
+  font-family:var(--font-driver,"F1 Torque",Arial,sans-serif);
+  font-size:clamp(22px,4vw,64px); font-weight:850; line-height:1.15;
+  text-transform:uppercase; letter-spacing:.015em;
+}
+#enduranceFocus .endurance-pit-safety-instruction {color:#fff}
+#enduranceFocus .endurance-pit-safety-warning {color:#ffb72b}
+#enduranceFocus .endurance-pit-safety-icon {
+  width:clamp(40px,6.6vw,88px); height:clamp(40px,6.6vw,88px); flex:0 0 auto;
+}
+#enduranceFocus .endurance-pit-safety-rule {
+  width:min(80%,900px); height:2px; flex:0 0 2px;
+  background:linear-gradient(90deg,transparent,#66717d 15%,#66717d 85%,transparent);
+}
+@media(max-width:680px) and (orientation:portrait) {
+  #enduranceFocus .endurance-pit-safety {inset:12% 5% 19%;gap:clamp(12px,3vh,24px)}
+  #enduranceFocus .endurance-pit-safety-instruction,
+  #enduranceFocus .endurance-pit-safety-warning {font-size:clamp(18px,5vw,36px);gap:10px}
+  #enduranceFocus .endurance-pit-safety-icon {width:clamp(34px,10vw,62px);height:clamp(34px,10vw,62px)}
+}
+body.iphone-focus-virtual-landscape #enduranceFocus .endurance-pit-safety {
+  inset:11% 5% 18%!important; gap:clamp(10px,2.7dvw,24px)!important;
+}
+body.iphone-focus-virtual-landscape #enduranceFocus .endurance-pit-safety-instruction,
+body.iphone-focus-virtual-landscape #enduranceFocus .endurance-pit-safety-warning {
+  font-size:clamp(18px,4.5dvw,42px)!important;
+}
+body.iphone-focus-virtual-landscape #enduranceFocus .endurance-pit-safety-icon {
+  width:clamp(36px,6dvw,64px)!important;height:clamp(36px,6dvw,64px)!important;
+}

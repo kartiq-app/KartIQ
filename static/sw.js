@@ -1,4 +1,4 @@
-const CACHE = 'velocity-v7-2-1928';
+const CACHE = 'velocity-v7-2-1929';
 
 const ASSETS = [
   '/static/css/kartiq.css',

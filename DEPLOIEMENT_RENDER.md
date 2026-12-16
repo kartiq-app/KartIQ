@@ -1,3 +1,7 @@
+## V7.2.1929 — Contrôle après déploiement
+
+Sélectionner un circuit avec course active, ouvrir Focus Endurance, puis utiliser le mode développeur pour « Simuler IN Focus Endurance » : consignes centrales affichées, chrono Apex inchangé en bas à droite. « Simuler OUT Focus Endurance » : consignes retirées et durée de l’arrêt visible. Vérifier également l’entrée et la sortie réelles sur Apex. La fonctionnalité n’altère ni les scores, ni les invitations Gmail, ni les historiques.
+
 ## V7.2.1928 — Contrôle après déploiement
 En portrait iPhone SE : vérifier l'absence de KV dans le classement Live, la présence de Velocity et Live, et la lisibilité des colonnes Dernier, Meilleur et Écart sans défilement horizontal. Vérifier également l'absence de régression sur ordinateur.
 

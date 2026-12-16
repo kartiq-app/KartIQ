@@ -6,8 +6,8 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1928"
-APP_RELEASE_NAME = "SPOTTER COULEURS ET LIGNE DE SORTIE"
+APP_VERSION = "7.2.1929"
+APP_RELEASE_NAME = "FOCUS ENDURANCE CONSIGNES PIT IN"
 
 
 def _circuit_sort_key(circuit):

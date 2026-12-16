@@ -1,3 +1,10 @@
+## V7.2.1929 — Consignes de sortie de stands en Focus Endurance
+
+- Pendant PIT IN, afficher au centre « Départ pied sur le frein » avec icône pied/frein et « Attention ligne blanche de sortie » avec icône warning, séparés par un trait.
+- Conserver sans décalage le compte à rebours Apex en bas à droite.
+- Au PIT OUT, retirer immédiatement les consignes ; conserver l’écran de durée officielle de l’arrêt déjà en place, y compris son attente d’historique Apex.
+- Aucun changement des temps, de la logique de calcul ni des autres modes.
+
 ## V7.2.1928 — Classement mobile plus lisible
 - Analyzer portrait uniquement : colonne KV masquée (elle reste disponible sur PC et en paysage).
 - Répartition du tableau sur 10 colonnes, avec caractères agrandis pour Dernier, Meilleur et Écart.

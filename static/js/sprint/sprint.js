@@ -359,6 +359,7 @@ function endurancePitPassageLabel(count){
 function setEndurancePitOverlay(mode,timeValue='—',passageCount=endurancePitPassageCount){
  const overlay=document.getElementById('endurancePitOverlay');
  const inTime=document.getElementById('endurancePitInTime');
+ const safety=document.getElementById('endurancePitSafety');
  const outMessage=document.getElementById('endurancePitOutMessage');
  const outPassage=document.getElementById('endurancePitOutPassage');
  const outTime=document.getElementById('endurancePitOutTime');
@@ -366,6 +367,7 @@ function setEndurancePitOverlay(mode,timeValue='—',passageCount=endurancePitPa
  // mode=waiting : plein ecran noir, aucun temps final provisoire.
  overlay.classList.toggle('show',Boolean(mode));
  overlay.classList.toggle('pit-in-active',mode==='in');
+ if(safety)safety.setAttribute('aria-hidden',mode==='in'?'false':'true');
  overlay.classList.toggle('pit-out-active',mode==='out');
  overlay.classList.toggle('pit-out-waiting',mode==='waiting');
  if(inTime)inTime.textContent=endurancePitOfficialLiveSeconds(timeValue);
