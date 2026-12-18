@@ -1,3 +1,8 @@
+## V7.2.1933 — Orientation des messages pilote en Focus Endurance
+- La messagerie plein écran suit la rotation de Focus Endurance, y compris l’orientation iPhone paysage virtuel.
+- La bascule et la restauration de l’orientation sont synchronisées immédiatement ; retour au sens normal à la fermeture de Focus Endurance.
+- Mise à jour limitée à l’affichage client, la version et les métadonnées PWA : aucun changement de jetons, invitations, révocations, endpoints, base de données ou moteur Apex.
+
 ## V7.2.1932 — Spotter : séparation des karts attribués et vue Analyzer unifiée
 - En vue inversée, la ligne de sortie sépare les karts disponibles (au-dessus) des karts déjà attribués (en dessous).
 - Les karts attribués restent visibles pendant le PIT IN, puis disparaissent de la zone Quick Change après la sortie détectée par Apex (logique existante conservée).

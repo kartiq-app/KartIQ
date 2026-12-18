@@ -1,13 +1,23 @@
 // Orientation du support de kart : preference locale, sans appel reseau.
+// V7.2.1933 — Le message plein écran suit exactement le sens de Focus Endurance.
+// Uniquement local et visuel : aucun effet sur les invitations et les messages serveur.
+function velocitySyncDriverMessageOrientation(){
+ const focus=document.getElementById('enduranceFocus');
+ const message=document.getElementById('driverMessageOverlay');
+ if(!message)return;
+ message.classList.toggle('velocity-focus-rotated',Boolean(focus?.classList.contains('show')&&focus.classList.contains('velocity-focus-rotated')));
+}
 function velocityRotateFocus(mode){
  const id=mode==='sprint'?'sprintFocus':'enduranceFocus';
  const overlay=document.getElementById(id);if(!overlay)return;
  const flipped=overlay.classList.toggle('velocity-focus-rotated');
+ if(mode==='endurance')velocitySyncDriverMessageOrientation();
  try{localStorage.setItem('velocity-focus-rotated-'+mode,flipped?'1':'0')}catch(_){}
 }
 function velocityRestoreFocusRotation(mode){
  const overlay=document.getElementById(mode==='sprint'?'sprintFocus':'enduranceFocus');if(!overlay)return;
  try{overlay.classList.toggle('velocity-focus-rotated',localStorage.getItem('velocity-focus-rotated-'+mode)==='1')}catch(_){}
+ if(mode==='endurance')velocitySyncDriverMessageOrientation();
 }
 async function openSprintFocus(){
  const overlay=document.getElementById('sprintFocus');if(!overlay)return;
@@ -30,7 +40,7 @@ async function openEnduranceFocus(){
  try{if('wakeLock' in navigator)enduranceFocusWakeLock=await navigator.wakeLock.request('screen')}catch(e){}
 }
 async function closeEnduranceFocus(){
- focusLastLapDeltaReset('endurance');document.getElementById('enduranceFocus')?.classList.remove('show');document.body.classList.remove('endurance-focus-active');if(typeof velocityGuestFocusTransition==='function')velocityGuestFocusTransition();clearVelocityFocusMemory('endurance');setFocusLandscapeLock(false);
+ focusLastLapDeltaReset('endurance');document.getElementById('enduranceFocus')?.classList.remove('show');velocitySyncDriverMessageOrientation();document.body.classList.remove('endurance-focus-active');if(typeof velocityGuestFocusTransition==='function')velocityGuestFocusTransition();clearVelocityFocusMemory('endurance');setFocusLandscapeLock(false);
  // Une reponse PIT historique ne doit pas reactiver l'overlay apres fermeture.
  endurancePitOfficialLookupToken++;
  endurancePitOutPhase='idle';
@@ -632,6 +642,7 @@ function fitDriverMessageText(text,lineCount){
 }
 
 function renderDriverMessageOverlay(){
+ velocitySyncDriverMessageOrientation();
  const host=document.getElementById('driverMessageOverlay');
  const text=document.getElementById('driverMessageText');
  if(!host||!text)return;

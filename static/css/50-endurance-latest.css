@@ -1321,3 +1321,13 @@ body.iphone-focus-virtual-landscape #enduranceFocus .endurance-pit-safety-warnin
 body.iphone-focus-virtual-landscape #enduranceFocus .endurance-pit-safety-icon {
   width:clamp(36px,6dvw,64px)!important;height:clamp(36px,6dvw,64px)!important;
 }
+
+/* V7.2.1933 — Message pilote dans le même sens que Focus Endurance.
+   En paysage virtuel iPhone, le sens inversé est à 270deg au lieu de 90deg. */
+#driverMessageOverlay.velocity-focus-rotated{
+ transform:rotate(180deg)!important;
+ transform-origin:center center!important;
+}
+body.iphone-focus-virtual-landscape #driverMessageOverlay.velocity-focus-rotated{
+ transform:translate(-50%,-50%) rotate(270deg)!important;
+}

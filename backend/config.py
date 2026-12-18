@@ -6,7 +6,7 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1932"
+APP_VERSION = "7.2.1933"
 APP_RELEASE_NAME = "SPOTTER FIFO ATTRIBUTIONS ET VUE ANALYZER"
 
 
