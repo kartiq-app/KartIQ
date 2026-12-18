@@ -6,7 +6,7 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1940"
+APP_VERSION = "7.2.1941"
 APP_RELEASE_NAME = "QUICK CHANGE KV ATTRIBUTION MANUELLE"
 
 

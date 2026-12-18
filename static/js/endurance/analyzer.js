@@ -4497,6 +4497,7 @@ function analyzerPilotHoursLabel(seconds){const total=Math.max(0,Math.floor(Numb
 function analyzerOfficialPilotTotals(driver){
  const rowId=Number(driver?.apex_row)||0;if(!rowId)return [];
  const entry=analyzerApexPilotTotalsCache.get(rowId);if(!entry)return [];
+ // Ne jamais présenter comme officiel un cumul zéro non confirmé par Apex.
  return (entry.pilots||[]).filter(p=>p.name&&Number(p.totalMs)>0).map(p=>({name:p.name,seconds:Number(p.totalMs)/1000,driverId:p.driverId,current:Boolean(p.current)})).sort((a,b)=>b.seconds-a.seconds||a.name.localeCompare(b.name));
 }
 function analyzerOfficialCurrentPilot(driver){
@@ -4508,22 +4509,56 @@ function analyzerOfficialCurrentKart(driver){
  const rowId=Number(driver?.apex_row)||0,entry=analyzerApexPilotTotalsCache.get(rowId);
  return String(entry?.teamInfo?.kartNumber||'').trim()||null;
 }
+const analyzerOfficialPilotLastAttempt=new Map();
 async function analyzerEnsureOfficialPilotTotals(driver){
  const rowId=Number(driver?.apex_row)||0;if(!rowId||analyzerApexPilotTotalsLoading.has(rowId))return;
- if(analyzerApexPilotTotalsCache.get(rowId)?.loadedAt&&Date.now()-analyzerApexPilotTotalsCache.get(rowId).loadedAt<15000)return;
+ const now=Date.now(),last=analyzerOfficialPilotLastAttempt.get(rowId)||0;
+ if(now-last<15000)return;
+ if(analyzerApexPilotTotalsCache.get(rowId)?.loadedAt&&now-analyzerApexPilotTotalsCache.get(rowId).loadedAt<15000)return;
+ analyzerOfficialPilotLastAttempt.set(rowId,now);
+ // Requête secondaire Apex : jamais dans la boucle synchrone des chronos live.
  const promise=fetchAllApexTeamPits(rowId,'',null).catch(()=>[]).finally(()=>analyzerApexPilotTotalsLoading.delete(rowId));
  analyzerApexPilotTotalsLoading.set(rowId,promise);await promise;
+}
+function openAnalyzerPilotRelayDetails(){
+ const followed=(state.drivers||[]).find(d=>analyzerFollowed(d));
+ const rowId=Number(followed?.apex_row)||0;
+ if(!rowId)return;
+ apexHistorySelectedRowId=rowId;apexHistorySelectedSession='';
+ const name=followed?.driver||`Équipe ${rowId}`,kart=`KART ${validKartNumber(followed)||followed?.apex||'—'}`;
+ for(const prefix of ['apexHistory','apexHistoryPits','apexHistoryPilots']){
+  const team=document.getElementById(prefix+'TeamName'),kartEl=document.getElementById(prefix+'TeamKart');
+  if(team)team.textContent=name;if(kartEl)kartEl.textContent=kart;
+ }
+ document.getElementById('apexHistoryModal')?.classList.add('show');
+ showApexHistoryPanel('pilots');
 }
 function renderAnalyzerRulesPilots(driver){
  const host=document.getElementById('analyzerRulesPilots');if(!host)return;
  const pilots=driver?analyzerOfficialPilotTotals(driver):[];
- if(driver&&!pilots.length)analyzerEnsureOfficialPilotTotals(driver).then(()=>{const followed=(state.drivers||[]).find(d=>analyzerFollowed(d));if(followed&&Number(followed.apex_row)===Number(driver.apex_row))renderAnalyzerRulesPilots(followed)}).catch(()=>{});
+ // La carte actualise également les cumuls officiels une fois des pilotes trouvés,
+ // avec une fréquence plafonnée à une requête toutes les 15 secondes par équipe.
+ if(driver)analyzerEnsureOfficialPilotTotals(driver).then(()=>{
+  const followed=(state.drivers||[]).find(d=>analyzerFollowed(d));
+  if(followed&&Number(followed.apex_row)===Number(driver.apex_row)){
+   const fresh=analyzerOfficialPilotTotals(followed);
+   if(JSON.stringify(fresh)!==JSON.stringify(pilots))renderAnalyzerRulesPilots(followed);
+  }
+ }).catch(()=>{});
  const minimum=Number(analyzerRules.driverMinimumMinutes)>0?Number(analyzerRules.driverMinimumMinutes)*60:null;
  host.hidden=false;
- if(!pilots.length){host.innerHTML='<div class="analyzer-pilots-empty">En attente des données Apex…</div>';return}
+ if(!pilots.length){host.innerHTML='<div class="analyzer-pilots-empty">En attente des temps officiels Apex…</div>';return}
  host.innerHTML=pilots.map(p=>{
-  const seconds=Math.max(0,Number(p.seconds)||0),time=analyzerPilotHoursLabel(seconds),minLabel=Number.isFinite(minimum)?analyzerPilotHoursLabel(minimum):null,ok=Number.isFinite(minimum)&&seconds>=minimum;
-  return `<div class="rules-pilot-card${ok?' complete':''}"><span class="rules-pilot-name">${analyzerEscape(String(p.name||'Pilote').trim())}</span><strong>${analyzerEscape(time)}${minLabel?` <small>/ ${analyzerEscape(minLabel)}</small>`:''}</strong></div>`;
+  const seconds=Math.max(0,Number(p.seconds)||0),time=analyzerPilotHoursLabel(seconds);
+  const hasMinimum=Number.isFinite(minimum),minLabel=hasMinimum?analyzerPilotHoursLabel(minimum):null;
+  const ok=hasMinimum&&seconds>=minimum,remaining=hasMinimum?Math.max(0,minimum-seconds):null;
+  const percent=hasMinimum?Math.min(100,seconds/minimum*100):0;
+  return `<div class="rules-pilot-card${ok?' complete':''}">
+   <div class="rules-pilot-line"><span class="rules-pilot-name">${analyzerEscape(String(p.name||'Pilote').trim())}${p.current?' <small>EN PISTE</small>':''}</span>
+   <strong>${analyzerEscape(time)}${minLabel?` <small>/ ${analyzerEscape(minLabel)}</small>`:''}</strong></div>
+   ${hasMinimum?`<div class="rules-pilot-progress" role="progressbar" aria-label="Temps minimum de ${analyzerEscape(p.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><i style="width:${percent.toFixed(1)}%"></i></div>
+   <div class="rules-pilot-remaining ${ok?'achieved':''}">${ok?'✓ Minimum atteint':`Reste ${analyzerEscape(analyzerPilotHoursLabel(remaining))} en piste`}</div>`:''}
+  </div>`;
  }).join('');
 }
 function setAnalyzerSort(value){if(analyzerRankingMode==='sectors'){if(['s1','s2','s3','theoretical'].includes(value))analyzerSectorSort=value}else analyzerSort=value||'position';renderAnalyzer()}

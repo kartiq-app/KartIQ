@@ -1,3 +1,9 @@
+## V7.2.1941 — Temps pilotes Apex : jauges réglementaires et accès aux relais
+- Carte Temps pilotes : progression vers le minimum, temps restant en piste et état minimum atteint, à partir de `driver_total_time` officiel Apex uniquement (aucun temps de stand ajouté).
+- Bouton « DÉTAIL RELAIS » : ouverture de la vue PILOTES de l’historique Apex pour l’équipe suivie.
+- Actualisation plafonnée des cumuls officiels toutes les 15 s par équipe (requête secondaire, hors chronos live).
+- Aucun changement des invitations, droits, sessions ni des KV/Quick Change.
+
 ## V7.2.1940 — Configuration Quick Change sans attente du registre SQL
 
 - Supprime le blocage « Registre KV en cours de chargement » au lancement des files.

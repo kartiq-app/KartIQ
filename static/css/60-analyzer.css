@@ -3308,3 +3308,19 @@ body.velocity-performance-spotter [data-home-mode]{pointer-events:none}
 }
 .analyzer-karts-ranking-list .kv-transfer-select:focus-visible{outline:2px solid #f59a18;outline-offset:1px}
 .analyzer-karts-ranking-list .kv-history-team{display:inline-flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+
+/* V7.2.1941 — jauges temps pilotes, uniquement temps officiels Apex, hors stands */
+.analyzer-pilots-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.analyzer-pilots-heading .analyzer-card-label{margin-bottom:0!important}
+.analyzer-pilots-details{flex:0 0 auto;background:#19222e;border:1px solid #364455;border-radius:5px;color:#cad7e5;font-size:8px;font-weight:850;padding:4px 7px;cursor:pointer}
+.analyzer-pilots-details:hover,.analyzer-pilots-details:focus-visible{border-color:#ff9b32;color:#fff}
+.analyzer-pilot-time-list{overflow-y:auto!important;gap:3px!important}
+.analyzer-pilot-time-list .rules-pilot-card{display:block!important;flex:0 0 auto!important;min-height:auto!important;padding:4px 2px 6px!important}
+.analyzer-pilot-time-list .rules-pilot-line{display:flex;align-items:baseline;justify-content:space-between;gap:7px;min-width:0}
+.analyzer-pilot-time-list .rules-pilot-name small{font-size:7px;color:#63b5ef}
+.analyzer-pilot-time-list .rules-pilot-progress{height:5px;width:100%;margin-top:4px;border-radius:5px;background:#283140;overflow:hidden}
+.analyzer-pilot-time-list .rules-pilot-progress i{height:100%;display:block;border-radius:5px;background:linear-gradient(90deg,#ff9826,#e1b34f);transition:width .25s ease}
+.analyzer-pilot-time-list .rules-pilot-card.complete .rules-pilot-progress i{background:#35d889}
+.analyzer-pilot-time-list .rules-pilot-remaining{margin-top:3px;font-size:8px;font-weight:750;color:#c5a77f;text-align:right}
+.analyzer-pilot-time-list .rules-pilot-remaining.achieved{color:#35d889}
+@media(max-width:700px){.analyzer-pilots-details{font-size:7px;padding:4px 5px}.analyzer-pilot-time-list .rules-pilot-remaining{font-size:8px}}
