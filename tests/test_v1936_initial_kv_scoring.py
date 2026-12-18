@@ -40,3 +40,24 @@ class FirstRunScoringTests(unittest.TestCase):
         self.assertEqual(_evaluate({'KV01':row},{7:{'laps':data}},1000),{})
 
 if __name__=='__main__':unittest.main()
+
+
+class HistoricalCumulativeCleanLapRegression(unittest.TestCase):
+    def test_ten_clean_among_twelve_observations(self):
+        # One slow but numerically valid lap must not block a record.
+        row={'history':[{'team':'apex:7','at':1000}]}
+        secs=[60,60.1,59.9,60.2,60,60.1,90,60.2,60,59.9,60.1,60]
+        data={7:{'laps':[{'received_at_ms':2000+i*1000,'seconds':t} for i,t in enumerate(secs)]}}
+        result=_evaluate({'KV01':row},data,1000)['KV01']
+        self.assertEqual(result['observedLaps'],12)
+        self.assertGreaterEqual(result['validLaps'],10)
+        self.assertIsNotNone(result['best'])
+
+    def test_nine_clean_plus_outlier_is_not_qualified(self):
+        row={'history':[{'team':'apex:7','at':1000}]}
+        secs=[60]*9+[90]
+        data={7:{'laps':[{'received_at_ms':2000+i*1000,'seconds':t} for i,t in enumerate(secs)]}}
+        result=_evaluate({'KV01':row},data,1000)['KV01']
+        self.assertEqual(result['observedLaps'],10)
+        self.assertEqual(result['validLaps'],9)
+        self.assertIsNone(result['best'])

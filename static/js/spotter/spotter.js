@@ -2045,8 +2045,10 @@ function spotterUnlockMobileScroll(){
 function spotterPreventTouchScroll(event){
  if(spotterDrag.active)event.preventDefault();
 }
+let spotterLastDragActivationAt=0;
 function spotterActivateDrag(){
  const card=spotterDrag.card;if(!card)return;
+ spotterLastDragActivationAt=Date.now();
  spotterDrag.active=true;
  spotterDrag.timer=null;
  card.classList.remove('spotter-pressing');
@@ -2248,6 +2250,70 @@ function spotterRequestReservedReplacement(cardId){
  }
  spotterState.replacementRequest={cardId:reserved.cardId,team:reserved.reservedTeam,requestedAt:Date.now()};
  spotterRenderCurrent();return true;
+}
+// V7.2.1938 — Sélection exceptionnelle du KV attribué sans changer le FIFO normal.
+// La sélection ne porte que sur les kart physiques disponibles de la zone QC.
+function spotterCloseKvPicker(){
+ const picker=document.getElementById('spotter-kv-assign-picker');
+ if(picker)picker.remove();
+}
+function spotterSwapReservedKv(oldCardId,newCardId){
+ spotterCloseKvPicker();
+ const reserved=spotterState.queue.find(item=>item.cardId===oldCardId&&item.status==='reserved');
+ const available=spotterState.queue.find(item=>item.cardId===newCardId&&item.status==='available');
+ if(!reserved||!available||reserved===available)return false;
+ const team=String(reserved.reservedTeam||'').trim();
+ const assignment=spotterState.assignments?.[team];
+ // Ne jamais réattribuer après la sortie ; le kart de l'équipe doit encore être au PIT.
+ if(!team||!assignment||assignment.status!=='pit'||String(assignment.pendingReplacementKv||'')!==String(reserved.kv||''))return false;
+ const oldKv=reserved.kv,newKv=available.kv;
+ spotterRememberUndo();
+ // Les deux cartes restent physiquement à leur emplacement (file + rang FIFO) d'origine.
+ // Seule la réservation change ; aucun identifiant KV, score ni registre n'est réécrit.
+ available.status='reserved';
+ available.reservedTeam=team;
+ available.pitInAt=reserved.pitInAt||Date.now();
+ available.reservedAt=reserved.reservedAt||Date.now();
+ available.sourceLastTeam=available.lastTeam;
+ available.estimated=Boolean(reserved.estimated);
+ reserved.status='available';
+ reserved.lastTeam=reserved.sourceLastTeam||reserved.lastTeam;
+ delete reserved.reservedTeam;
+ delete reserved.pitInAt;
+ delete reserved.reservedAt;
+ delete reserved.sourceLastTeam;
+ delete reserved.estimated;
+ assignment.pendingReplacementKv=newKv;
+ spotterLogMovement('manual_reserved_swap',{team,oldKv,newKv,oldCardId,newCardId,oldQueueFile:Number(reserved.queueFile)||1,newQueueFile:Number(available.queueFile)||1});
+ saveSpotterFoundation();spotterRenderCurrent();
+ return true;
+}
+function spotterOpenReservedKvPicker(event,cardId){
+ if(event){event.preventDefault();event.stopPropagation()}
+ // Un long appui / drag ne doit jamais provoquer une ouverture accidentelle.
+ if(spotterDrag.active||Date.now()-spotterLastDragActivationAt<700)return;
+ spotterCloseKvPicker();
+ const reserved=spotterState.queue.find(item=>item.cardId===cardId&&item.status==='reserved');
+ if(!reserved)return;
+ const available=spotterState.queue.filter(item=>item.status==='available'&&item.cardId!==cardId);
+ const queueIndex=new Map(spotterState.queue.map((item,index)=>[item.cardId,index]));
+ available.sort((a,b)=>(Number(a.queueFile)||1)-(Number(b.queueFile)||1)||(queueIndex.get(a.cardId)||0)-(queueIndex.get(b.cardId)||0));
+ const select=document.createElement('select');
+ select.id='spotter-kv-assign-picker';
+ select.className='spotter-kv-assign-picker';
+ select.setAttribute('aria-label','Changer le kart attribué à '+spotterDisplayName(reserved.reservedTeam));
+ const current=document.createElement('option');current.value='';current.textContent=String(reserved.kv)+' — attribution actuelle';select.appendChild(current);
+ available.forEach(item=>{const option=document.createElement('option');option.value=String(item.cardId);option.textContent=String(item.kv)+' · File '+(Number(item.queueFile)||1);select.appendChild(option)});
+ if(!available.length){const option=document.createElement('option');option.textContent='Aucun autre KV disponible';option.disabled=true;select.appendChild(option)}
+ select.addEventListener('change',()=>{if(select.value)spotterSwapReservedKv(cardId,select.value);else spotterCloseKvPicker()});
+ select.addEventListener('keydown',e=>{if(e.key==='Escape')spotterCloseKvPicker()});
+ select.addEventListener('blur',()=>setTimeout(spotterCloseKvPicker,140));
+ document.body.appendChild(select);
+ const anchor=event?.currentTarget||document.querySelector('[data-spotter-queue-card-id="'+cardId+'"] .spotter-kv-value');
+ const rect=anchor?.getBoundingClientRect()||{left:10,bottom:40};
+ select.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-226))+'px';
+ select.style.top=Math.max(8,Math.min(rect.bottom+5,window.innerHeight-48))+'px';
+ select.focus();
 }
 function spotterConfirmReservedReplacement(oldCardId,newCardId){
  const oldIndex=spotterState.queue.findIndex(entry=>entry.cardId===oldCardId&&entry.status==='reserved');
@@ -2524,7 +2590,7 @@ function spotterDisplayPotential(kv){const value=spotterQueueRating(kv);return v
 function spotterQueueColorClass(item){return `score-${spotterScoreTone(spotterQueueRating(item?.kv))}`}
 function spotterQueueCard(item,visualState='next'){
  const score=item.initialSetup?'—':spotterDisplayPotential(item.kv);
- if(item.status==='reserved')return `<div class="spotter-queue-card reserved spotter-draggable ${item.estimated?'estimated':''}" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart attribué" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.reservedTeam}))}</span><strong>${spotterEscape(spotterDisplayName(item.reservedTeam))}</strong><small>${spotterEscape(spotterOriginLabel(item))}</small><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div>${spotterPitTimerMarkup(item)}</div>`;
+ if(item.status==='reserved')return `<div class="spotter-queue-card reserved spotter-draggable ${item.estimated?'estimated':''}" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart attribué" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.reservedTeam}))}</span><strong>${spotterEscape(spotterDisplayName(item.reservedTeam))}</strong><small>${spotterEscape(spotterOriginLabel(item))}</small><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value spotter-kv-change-trigger" role="button" tabindex="0" title="Cliquer pour choisir un autre KV disponible ; maintenir pour déplacer" onclick="spotterOpenReservedKvPicker(event,'${spotterEscapeJs(item.cardId||'')}')" onkeydown="if(event.key==='Enter'||event.key===' '){spotterOpenReservedKvPicker(event,'${spotterEscapeJs(item.cardId||'')}')}">${spotterEscape(item.kv)}</span></div>${spotterPitTimerMarkup(item)}</div>`;
  const waiting=visualState==='waiting';
  return `<div class="spotter-queue-card available ${waiting?'waiting ':'spotter-next-kart '}${item.initialSetup?'score-unknown':spotterQueueColorClass(item)} spotter-draggable" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.lastTeam}))}</span><strong>${spotterEscape(spotterOriginLabel(item))}</strong><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div></div>`;
 }

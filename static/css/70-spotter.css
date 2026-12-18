@@ -2220,3 +2220,8 @@ body.spotter-drag-active .spotter-queue-card.available.spotter-draggable{
 .spotter-orientation-toggle:focus-visible{outline:2px solid #ffcf39;outline-offset:3px}
 .spotter-layout-inverted .spotter-file-list .spotter-queue-start-line{margin-top:5px;margin-bottom:3px}
 @media(max-width:520px){.spotter-queues-orientation{gap:4px}.spotter-orientation-toggle{flex-basis:27px;width:27px;height:29px;font-size:22px}}
+
+/* V7.2.1938 — KV réservé cliquable, maintien prolongé = drag historique. */
+.spotter-queue-card.reserved .spotter-kv-change-trigger{cursor:pointer!important;text-decoration:underline dotted;text-underline-offset:3px;touch-action:manipulation}
+.spotter-queue-card.reserved .spotter-kv-change-trigger:focus-visible{outline:2px solid #facc15;outline-offset:3px;border-radius:3px}
+.spotter-kv-assign-picker{position:fixed;z-index:100005;width:218px;max-width:calc(100vw - 16px);min-height:42px;padding:8px;color:#f5f7fb;background:#1a2532;border:1px solid #d5a744;border-radius:8px;box-shadow:0 12px 30px #0009;font-size:14px}

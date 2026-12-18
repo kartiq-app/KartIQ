@@ -1,3 +1,20 @@
+## V7.2.1939 — Qualification Velocity sur 10 tours propres cumulés
+
+- Conserve Perf. Live dès 2 tours exploitables.
+- Qualifie l'historique seulement à partir de 10 tours propres cumulés et attribuables au KV (plus 3 KV qualifiés comme référence).
+- Un tour atypique dans les 10 derniers tours bruts ne bloque plus artificiellement la première note historique.
+- Ajoute au diagnostic du score le nombre de tours observés en plus des tours propres.
+- Conserve la réaffectation manuelle du Quick Change V7.2.1938.
+- Aucun changement des routes, invitations ou droits.
+
+## V7.2.1938 — Réaffectation manuelle des KV au Quick Change
+
+- Clic court sur le numéro KV d’un kart réservé : menu des KV disponibles (toutes les files de Quick Change).
+- Choix d’un autre KV : les deux cartes conservent leurs emplacements physiques ; l’ancien KV redevient disponible et le nouveau KV est réservé pour la même équipe.
+- Conservation du FIFO automatique, du temps PIT, des identités physiques, des scores, des historiques et du glisser-déposer par appui prolongé.
+- Refus des corrections après sortie du kart ou en l’absence de réservation active.
+- Aucun changement des API ou des autorisations d’invitation ; la persistance serveur reste celle de Spotter.
+
 ## V7.2.1937 — Isolation du GRID Apex et motifs de validation Velocity
 
 - Sur chaque GRID complet d'Apex, les cellules et valeurs live sont **remplacées intégralement** : une ligne conservée avec les tours et chronos désormais vides ne reprend plus les valeurs d'une course précédente (cas GRÈG LA CHICANNE).

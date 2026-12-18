@@ -6,8 +6,8 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1937"
-APP_RELEASE_NAME = "ISOLATION GRID APEX ET DIAGNOSTIC KV"
+APP_VERSION = "7.2.1939"
+APP_RELEASE_NAME = "QUICK CHANGE KV ATTRIBUTION MANUELLE"
 
 
 def _circuit_sort_key(circuit):

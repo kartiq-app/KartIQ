@@ -113,17 +113,21 @@ def _evaluate(registry, teams, run_started):
         if not all_laps or not intervals:continue
         all_laps.sort()
         combined=[v for _,v in all_laps]
-        # Historical potential is only eligible after 10 VALID physical-kart
-        # laps, even when they span several explicitly assigned relays.
-        # Do not let the provisional first laps define a lifelong 100.
+        # Historical validation uses TEN CLEAN, attributable laps accumulated
+        # over the kart's physical history, not ten clean laps among the last
+        # ten raw laps. One slower/atypical lap must not prevent validation.
+        # Re-evaluate the prefix so a provisional early score cannot become a
+        # permanent record before the tenth clean observation exists.
         best=None
-        for end in range(MIN_HISTORICAL_LAPS,len(combined)+1):
-            candidate=combined[max(0,end-10):end]
-            # Ten CLEAN laps are required, not just ten numeric timestamps.
-            if len(_filtered(candidate)) < MIN_HISTORICAL_LAPS:continue
-            window,provisional=_window(candidate)
+        clean_laps=[]
+        for end in range(1,len(combined)+1):
+            clean_laps=_filtered(combined[:end])
+            if len(clean_laps)<MIN_HISTORICAL_LAPS:
+                continue
+            window,provisional=_window(clean_laps)
             if window is not None and not provisional:
                 best=window if best is None else min(best,window)
+        qualified_laps=len(clean_laps)
         recent,provisional=_window(intervals[-1][1])
         # An initial-live KV is NOT a confirmed physical identity.
         auto=bool(row.get('autoProvisional'))
@@ -138,7 +142,7 @@ def _evaluate(registry, teams, run_started):
         # initial automatic KV only its own uninterrupted first relay counts.
         scoring_identity_eligible=not auto or initial_stable
         measurements[kv]={'best':best,'recent':recent,'recentProvisional':provisional or auto,
-                          'validLaps':len(combined),'relayLaps':len(intervals[-1][1]),
+                          'validLaps':qualified_laps,'observedLaps':len(combined),'relayLaps':len(intervals[-1][1]),
                           'activeIndex':intervals[-1][0], 'autoProvisional':auto,
                           'paceProvisional':provisional,
                           'scoringIdentityEligible':scoring_identity_eligible}
@@ -245,6 +249,7 @@ def apply_recorder_scores(store, recording_id, teams):
             historical_reason = 'pending'
         speed={'historicalReason':historical_reason,
                'historicalCleanLaps':values['validLaps'],
+               'historicalObservedLaps':values['observedLaps'],
                'historicalThreshold':MIN_HISTORICAL_LAPS,
                'historicalReferenceKarts':len(qualified),
                'historicalReferenceKartsRequired':MIN_REFERENCE_KARTS,
