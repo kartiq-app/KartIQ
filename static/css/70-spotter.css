@@ -2211,3 +2211,12 @@ body.spotter-drag-active .spotter-queue-card.available.spotter-draggable{
  border-top:1px solid #919aa9;border-bottom:1px solid #919aa9;
 }
 .spotter-queue-start-line span{white-space:normal;overflow-wrap:normal;flex:0 1 auto}
+
+/* V7.2.1931 — Orientation Spotter inversable sans changement de la file réelle. */
+.spotter-queues-orientation{display:flex;align-items:flex-start;justify-content:center;gap:8px;width:100%;min-width:0}
+.spotter-queues-orientation>.spotter-queues-layout{flex:1;min-width:0}
+.spotter-orientation-toggle{flex:0 0 31px;width:31px;height:31px;margin:0;padding:0;border:1px solid #596476;border-radius:8px;background:#1a222f;color:#e5e9f1;font-size:25px;line-height:1;cursor:pointer;touch-action:manipulation}
+.spotter-orientation-toggle.active{border-color:#ffb91e;color:#ffcf39;background:#2c2718}
+.spotter-orientation-toggle:focus-visible{outline:2px solid #ffcf39;outline-offset:3px}
+.spotter-layout-inverted .spotter-file-list .spotter-queue-start-line{margin-top:5px;margin-bottom:3px}
+@media(max-width:520px){.spotter-queues-orientation{gap:4px}.spotter-orientation-toggle{flex-basis:27px;width:27px;height:29px;font-size:22px}}

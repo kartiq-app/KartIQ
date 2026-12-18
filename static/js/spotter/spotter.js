@@ -2133,10 +2133,17 @@ function spotterOnDragMove(event){
  }
 
  spotterPlacePlaceholder(list,before);
+ // La vue inversée affiche les cartes dans l'ordre opposé : traduire la
+ // position visuelle en index de la file réelle avant la mutation serveur.
+ let beforeKv=before?.dataset.spotterQueueCardId||null;
+ if(spotterViewInverted){
+  const visualIndex=before?cards.indexOf(before):cards.length;
+  beforeKv=visualIndex===0?null:(cards[visualIndex-1]?.dataset.spotterQueueCardId||null);
+ }
  spotterDrag.target={
   type:'queue',
   file:column.dataset.spotterFile,
-  beforeKv:before?.dataset.spotterQueueCardId||null
+  beforeKv
  };
 }
 function spotterRestoreOriginalCard(){
@@ -2269,10 +2276,23 @@ const SPOTTER_FILE_COLORS_KEY=velocityWorkspaceStorageKey('velocity_spotter_file
 function spotterFileColors(){try{const v=JSON.parse(localStorage.getItem(SPOTTER_FILE_COLORS_KEY)||'[]');return Array.isArray(v)?v:[]}catch(_){return []}}
 function spotterFileColor(file){const color=spotterFileColors()[file-1];return /^#[0-9a-fA-F]{6}$/.test(color||'')?color:'#aeb6c5'}
 function spotterSetFileTitleColor(file,color){if(!/^#[0-9a-fA-F]{6}$/.test(color||''))return;const list=spotterFileColors();list[file-1]=color;spotterSafeLocalSet(SPOTTER_FILE_COLORS_KEY,JSON.stringify(list));document.querySelectorAll(`[data-spotter-file-title="${file}"]`).forEach(node=>node.style.color=color)}
+// V7.2.1931 — Orientation propre à cet appareil, jamais envoyée au serveur.
+const SPOTTER_VIEW_ORIENTATION_KEY=velocityWorkspaceStorageKey('velocity_spotter_view_orientation_v1');
+let spotterViewInverted=false;
+try{spotterViewInverted=localStorage.getItem(SPOTTER_VIEW_ORIENTATION_KEY)==='inverted'}catch(_){}
+function spotterToggleViewOrientation(){
+ spotterViewInverted=!spotterViewInverted;
+ spotterSafeLocalSet(SPOTTER_VIEW_ORIENTATION_KEY,spotterViewInverted?'inverted':'normal');
+ spotterRenderCurrent();
+}
+function spotterOrientationButton(){
+ return `<button type="button" class="spotter-orientation-toggle ${spotterViewInverted?'active':''}" onclick="spotterToggleViewOrientation()" title="Inverser le sens de sortie des stands" aria-label="Inverser la vue des files et de la ligne de sortie" aria-pressed="${spotterViewInverted?'true':'false'}">↻</button>`;
+}
 function spotterRenderQueueColumns(){
  const count=Math.max(1,Math.min(3,Number(spotterState.mode)||1));
  const columns=[];
- for(let file=1;file<=count;file+=1){
+ for(let i=0;i<count;i+=1){
+  const file=spotterViewInverted?count-i:i+1;
   const items=(spotterState.queue||[]).filter(item=>(Number(item.queueFile)||1)===file);
   // V7.2.1925 — Séparation purement visuelle : aucune mutation de la file,
   // du statut physique, ni de l'ordre stocké côté serveur.
@@ -2282,10 +2302,14 @@ function spotterRenderQueueColumns(){
   const reservedCards=reserved.map(item=>spotterQueueCard(item,'reserved')).join('');
   const availableCards=available.map((item,index)=>spotterQueueCard(item,index===0?'next':'waiting')).join('');
   const divider=items.length?'<div class="spotter-queue-start-line" role="separator" aria-label="Ligne de sortie des stands"><span>LIGNE DE SORTIE</span></div>':'';
-  const cards=items.length?reservedCards+divider+availableCards+other.map(item=>spotterQueueCard(item)).join(''):'<div class="spotter-empty spotter-file-empty">File vide</div>';
-  columns.push(`<div class="spotter-file-column" data-spotter-file="${file}"><div class="spotter-file-title" data-spotter-file-title="${file}" style="color:${spotterFileColor(file)}">FILE ${file}<input class="spotter-file-title-color" type="color" aria-label="Couleur du titre FILE ${file}" title="Changer la couleur de FILE ${file}" value="${spotterFileColor(file)}" oninput="spotterSetFileTitleColor(${file},this.value)" onclick="event.stopPropagation()"></div><div class="spotter-file-list" data-spotter-drop-zone="queue">${cards}</div></div>`);
+  const cards=items.length?(spotterViewInverted
+   ? [...other].reverse().map(item=>spotterQueueCard(item)).join('')+[...available].reverse().map((item,index)=>spotterQueueCard(item,index===available.length-1?'next':'waiting')).join('')+[...reserved].reverse().map(item=>spotterQueueCard(item,'reserved')).join('')+divider
+   : reservedCards+divider+availableCards+other.map(item=>spotterQueueCard(item)).join('')):'<div class="spotter-empty spotter-file-empty">File vide</div>';
+  const title=`<div class="spotter-file-title" data-spotter-file-title="${file}" style="color:${spotterFileColor(file)}">FILE ${file}<input class="spotter-file-title-color" type="color" aria-label="Couleur du titre FILE ${file}" title="Changer la couleur de FILE ${file}" value="${spotterFileColor(file)}" oninput="spotterSetFileTitleColor(${file},this.value)" onclick="event.stopPropagation()"></div>`;
+  const list=`<div class="spotter-file-list" data-spotter-drop-zone="queue">${cards}</div>`;
+  columns.push(`<div class="spotter-file-column ${spotterViewInverted?'spotter-file-inverted':''}" data-spotter-file="${file}">${spotterViewInverted?list+title:title+list}</div>`);
  }
- return `<div class="spotter-queues-layout queues-${count}">${columns.join('')}</div>`;
+ return `<div class="spotter-queues-orientation">${spotterOrientationButton()}<div class="spotter-queues-layout queues-${count} ${spotterViewInverted?'spotter-layout-inverted':''}">${columns.join('')}</div></div>`;
 }
 // V1883: a compact reader of the SAME server-authoritative KV registry.
 // This does not evaluate scores or infer physical identities from Apex numbers.

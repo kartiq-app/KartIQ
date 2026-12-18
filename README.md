@@ -1,3 +1,9 @@
+## V7.2.1931 — Spotter Quick Change : inversion du sens de sortie
+
+- Bouton ↻ à gauche du bloc des files (Spotter), choix mémorisé par appareil.
+- Inversion visuelle uniquement : état partagé, autorisations, identifiants KV et files inchangés.
+- V7.2.1930 et sa messagerie pilote intégralement conservées.
+
 ## V7.2.1929 — Consignes de sortie de stands en Focus Endurance
 
 - Pendant PIT IN, afficher au centre « Départ pied sur le frein » avec icône pied/frein et « Attention ligne blanche de sortie » avec icône warning, séparés par un trait.

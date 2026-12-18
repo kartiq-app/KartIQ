@@ -1,3 +1,10 @@
+## V7.2.1931 — Spotter : inversion visuelle des files Quick Change
+- Nouveau bouton ↻ à gauche des files pour inverser / rétablir leur orientation.
+- Ordre des colonnes inversé (File 2 à gauche de File 1), cartes présentées en sens opposé, ligne de sortie au-dessous des karts et intitulés des files en bas.
+- Orientation mémorisée localement par espace de travail ; aucune mutation des files, affectations, KV, ni de la session sur Render.
+- Correspondance des glisser-déposer avec l'ordre logique des files préservée dans les deux orientations.
+- Version, manifest et cache PWA synchronisés ; messagerie V7.2.1930 conservée.
+
 ## V7.2.1930 — Messagerie pilote entre Analyzer et invités Focus Endurance
 
 - Canal SQL indépendant par espace propriétaire, circuit et nom exact d'équipe (insensible à la casse) : un administrateur et un appareil invité peuvent communiquer malgré leurs runtimes isolés.

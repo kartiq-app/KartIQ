@@ -1,3 +1,9 @@
+## V7.2.1931 — Spotter Quick Change : inversion du sens de sortie
+
+- Bouton ↻ à gauche du bloc des files (Spotter), choix mémorisé par appareil.
+- Inversion visuelle uniquement : état partagé, autorisations, identifiants KV et files inchangés.
+- V7.2.1930 et sa messagerie pilote intégralement conservées.
+
 ## V7.2.1929 — Contrôle après déploiement
 
 Sélectionner un circuit avec course active, ouvrir Focus Endurance, puis utiliser le mode développeur pour « Simuler IN Focus Endurance » : consignes centrales affichées, chrono Apex inchangé en bas à droite. « Simuler OUT Focus Endurance » : consignes retirées et durée de l’arrêt visible. Vérifier également l’entrée et la sortie réelles sur Apex. La fonctionnalité n’altère ni les scores, ni les invitations Gmail, ni les historiques.
