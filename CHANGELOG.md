@@ -1,3 +1,11 @@
+## V7.2.1937 — Isolation du GRID Apex et motifs de validation Velocity
+
+- Sur chaque GRID complet d'Apex, les cellules et valeurs live sont **remplacées intégralement** : une ligne conservée avec les tours et chronos désormais vides ne reprend plus les valeurs d'une course précédente (cas GRÈG LA CHICANNE).
+- Les trames partielles continuent de mettre à jour le flux sans purge, afin de préserver la fraîcheur des chronos.
+- Ajoute au diagnostic serveur de chaque KV le nombre de tours propres et un motif de validation historique (`not_enough_clean_laps`, `identity_unconfirmed`, `fleet_reference_pending`, `validated`).
+- L'interface Analyzer affiche ce motif dans l'infobulle de la note du tableau KARTS, sans colonne supplémentaire.
+- Aucune modification du seuil de 10 tours ni de la formule ; pas d'effacement des historiques KV/Recorder ; pas de modification des invitations ou de leur persistance.
+
 ## V7.2.1936 — Notes historiques dès dix tours sur les KV initiaux
 
 - Corrige le blocage des meilleurs scores : un KV attribué automatiquement à un seul identifiant Apex, sans changement de relais, peut qualifier son score après 10 tours valides, avec au moins 3 KV qualifiés comme référence commune.

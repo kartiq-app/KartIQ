@@ -93,13 +93,18 @@ class ApexInterpreter:
         self.schema.clear(); self.labels.clear(); self._initialized_rows.clear()
 
     def retain_rows(self, active_rows: set[int]) -> list[int]:
-        """Aligne les concurrents live sur le dernier GRID HTML Apex complet."""
+        """Replace ALL live values on an authoritative GRID snapshot.
+
+        A row ID can survive a session change with empty lap/best fields;
+        those blanks must not inherit the previous session's numbers.
+        No recorded laps or race history are modified here.
+        """
         keep = {int(row) for row in active_rows if int(row) > 0}
-        removed = [row for row in self.rows if row not in keep]
-        for row in removed:
-            self.rows.pop(row, None)
-            self._initialized_rows.discard(row)
-        return sorted(removed)
+        removed = sorted(row for row in self.rows if row not in keep)
+        self.rows.clear()
+        self._initialized_rows.clear()
+        self.fastest_lap = None
+        return removed
 
     def set_schema(self, schema: dict[int, str], labels: dict[int, str] | None = None) -> None:
         if schema:

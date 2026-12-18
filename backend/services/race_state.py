@@ -353,8 +353,35 @@ class RaceStateService:
 
     def sync_state_from_race(self, snapshot, interpreted_events=None):
         """Injecte le modèle unifié Apex dans l'interface moderne Velocity."""
-        previous_drivers = {d.get("driver"): d for d in self.state.get("drivers", [])}
+        prior_drivers = list(self.state.get("drivers", []))
         rows = snapshot.get("rows", [])
+        authoritative = bool(snapshot.get("grid_authoritative"))
+        if authoritative:
+            # Detect an actual new race only when several *same* Apex rows
+            # simultaneously restart their lap counters. A transient missing
+            # value in one row must never reset a live race or recorder history.
+            previous_by_row = {d.get("apex_row"): d for d in prior_drivers}
+            old_active = 0
+            restarted = 0
+            for row in rows:
+                before = previous_by_row.get(row.get("row"))
+                if not before:
+                    continue
+                old_laps = before.get("laps")
+                new_laps = row.get("laps")
+                if isinstance(old_laps, int) and old_laps >= 5:
+                    old_active += 1
+                    if new_laps is None or (isinstance(new_laps, int) and new_laps <= 2 and old_laps - new_laps >= 4):
+                        restarted += 1
+            if old_active >= 3 and restarted >= 3 and restarted * 2 >= old_active:
+                # Display-derived rolling metrics only; KV/Recorder history is
+                # deliberately kept in its dedicated persistent storage.
+                self.clear_session_history()
+            # A full GRID is authoritative even for rows whose current lap or
+            # best time is blank. Never inherit values from the previous GRID.
+            previous_drivers = {}
+        else:
+            previous_drivers = {d.get("driver"): d for d in prior_drivers}
         live_drivers = []
         for row in rows:
             name = (row.get("name") or "").strip()

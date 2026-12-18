@@ -229,7 +229,26 @@ def apply_recorder_scores(store, recording_id, teams):
                              values['validLaps']>=MIN_HISTORICAL_LAPS and
                              values['best'] is not None and
                              not values['paceProvisional'])
-        speed={'potential':values['best'],'recent':values['recent'],
+        # Explain a missing historical score without changing the scoring
+        # threshold or promoting backfilled/unattributable laps.
+        if historical_eligible:
+            historical_reason = 'validated'
+        elif not values['scoringIdentityEligible']:
+            historical_reason = 'identity_unconfirmed'
+        elif values['validLaps'] < MIN_HISTORICAL_LAPS:
+            historical_reason = 'not_enough_clean_laps'
+        elif values['best'] is None or values['paceProvisional']:
+            historical_reason = 'not_enough_clean_laps'
+        elif historical_reference is None:
+            historical_reason = 'fleet_reference_pending'
+        else:
+            historical_reason = 'pending'
+        speed={'historicalReason':historical_reason,
+               'historicalCleanLaps':values['validLaps'],
+               'historicalThreshold':MIN_HISTORICAL_LAPS,
+               'historicalReferenceKarts':len(qualified),
+               'historicalReferenceKartsRequired':MIN_REFERENCE_KARTS,
+               'potential':values['best'],'recent':values['recent'],
                'confirmed':bool(values['best'] is not None and not values['autoProvisional']),
                'physicalIdentityProvisional':values['autoProvisional'],
                'provisional':values['recentProvisional'],

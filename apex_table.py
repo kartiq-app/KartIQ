@@ -39,20 +39,21 @@ class ApexTable:
             self._version += 1
 
     def retain_rows(self, active_rows: set[int]) -> list[int]:
-        """Supprime de l'état live les lignes absentes du dernier GRID Apex complet.
+        """Replace the live GRID cells, including values in surviving row IDs.
 
-        Le GRID HTML est un snapshot autoritaire du classement actuellement
-        publié par Apex. Cette purge ne touche qu'à l'état courant en mémoire :
-        aucun historique de tours ou Recorder n'est supprimé.
+        Apex may keep the same row ID across consecutive sessions while
+        publishing an empty lap/best-time cell. Retaining those old cells
+        made a non-starter look as if they had completed the previous race.
+        This is only in-memory presentation state; recorder history is untouched.
+        Called exclusively when a full authoritative GRID is received.
         """
         keep = {int(row) for row in active_rows if int(row) > 0}
         with self._lock:
-            removed = [row for row in self._rows if row not in keep]
-            for row in removed:
-                self._rows.pop(row, None)
-            if removed:
+            removed = sorted(row for row in self._rows if row not in keep)
+            if self._rows:
+                self._rows.clear()
                 self._version += 1
-            return sorted(removed)
+            return removed
 
     def apply(self, update) -> CellState:
         now = datetime.now().isoformat(timespec="milliseconds")
