@@ -501,7 +501,6 @@ class HistoricalMin10Tests(unittest.TestCase):
                 ok,run=RegistryRuns(store).seed_live(workspace,scope['run_id'],[{'key':f'apex:{i}','label':f'T{i}','kart':str(i)} for i in (6,7,8)],**ctx)
                 self.assertTrue(ok)
                 registry=json.loads(run['registry_json'])
-                for row in registry.values():row['autoProvisional']=False
                 ok,_=RegistryRuns(store).save(workspace,scope['run_id'],registry,base_updated_at_ms=int(run['updated_at_ms']),**ctx)
                 self.assertTrue(ok)
                 store.put_race_team_state({'sessions':[{'status':'active','recorder_id':'REC-1934'}]})
@@ -518,6 +517,8 @@ class HistoricalMin10Tests(unittest.TestCase):
                 rows=json.loads(KartScoringScope(store).read(workspace,ctx)['registry']['registry_json'])
                 self.assertTrue(all(row.get('bestEver',{}).get('provisional') is False for row in rows.values()))
                 self.assertTrue(all(row['speed']['historicalEligible'] for row in rows.values()))
+                self.assertTrue(all(row['autoProvisional'] for row in rows.values()))
+                self.assertTrue(all(row['speed']['physicalIdentityProvisional'] for row in rows.values()))
             finally:tmp.cleanup()
 
 

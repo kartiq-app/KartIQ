@@ -1,3 +1,21 @@
+## V7.2.1936 — Notes historiques dès dix tours sur les KV initiaux
+
+- Corrige le blocage des meilleurs scores : un KV attribué automatiquement à un seul identifiant Apex, sans changement de relais, peut qualifier son score après 10 tours valides, avec au moins 3 KV qualifiés comme référence commune.
+- Les identités provisoires restent signalées comme telles : l'évaluation du premier relais n'est pas une preuve d'identité physique après une sortie de stands.
+- Une affectation initiale ambiguë, un doublon de propriétaire Apex ou un changement de relais non confirmé ne qualifie aucun record historique ; les tours backfill restent exclus.
+- Perf. Live dès deux tours, records déjà stockés, corrections KV uniques du Quick Change V1935, messages et accès invités conservés.
+- Aucune modification du serveur HTTP, des routes d'invitation ou du schéma PostgreSQL.
+
+## V7.2.1935 — KV uniques lors de la configuration Quick Change
+
+- Attribution des KV aux équipes déjà en piste avant la création des karts de réserve du Quick Change.
+- Réutilisation des KV existants du registre de la Session Course lorsque leur identité est vérifiée ; exclusion de tous les KV existants du registre, des files, de la maintenance et des affectations partagées pour les nouveaux KV.
+- Karts ajoutés à la configuration initiale et ajoutés manuellement : couleur neutre et score masqué jusqu'au premier passage en piste ; aucune note artificiellement empruntée à un KV déjà utilisé.
+- L'identité des karts configurés suit la carte lors du Quick Change ; retrait de l'indicateur initial une fois le kart affecté et sorti des stands.
+- Dans l'écran de configuration, affichage « NOUVEAU » plutôt qu'un numéro KV provisoire qui pourrait déjà être pris.
+- Sécurité : si le registre d'une session existe mais n'a pas terminé son chargement, l'initialisation est bloquée plutôt que d'attribuer des KV à l'aveugle.
+- Aucune modification du serveur, de PostgreSQL, des invitations, droits, liens ou révocations.
+
 ## V7.2.1934 — Scores historiques après 10 tours valides
 
 - Perf. Live dès 2 tours valides : aucun changement de réactivité.

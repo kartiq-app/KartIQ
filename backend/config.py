@@ -6,7 +6,7 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1934"
+APP_VERSION = "7.2.1936"
 APP_RELEASE_NAME = "SCORES HISTORIQUES VALIDES APRÈS 10 TOURS"
 
 

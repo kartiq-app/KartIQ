@@ -1292,7 +1292,7 @@ function spotterConfirmAddKarts(){
  }
  spotterRememberUndo();
  additions.forEach(row=>{
-  const item={cardId:spotterCardId('queue'),kv:spotterAllocateKv(),apexKart:row.kart,lastTeam:'Initialisation',currentTeam:null,score:null,confidence:null,status:'available',queueFile:row.file,addedAt:Date.now()};
+  const item={cardId:spotterCardId('queue'),kv:spotterAllocateKv(),initialSetup:true,apexKart:row.kart,lastTeam:'Initialisation',currentTeam:null,score:null,confidence:null,status:'available',queueFile:row.file,addedAt:Date.now()};
   spotterState.queue.push(item);
   if(spotterState.kartTrackingEnabled){spotterRegistryEnsure(item.kv);spotterScheduleRegistryPush()}
   spotterLogMovement('manual_kart_added',{kv:item.kv,kart:row.kart,queueFile:row.file});
@@ -1387,7 +1387,7 @@ function spotterRenderSetupFiles(){
  const columns=[];
  for(let file=1;file<=count;file+=1){
   const indexes=spotterSetupIndexesForFile(file);
-  const rows=indexes.map(index=>`<div class="spotter-setup-row"><div class="spotter-kv">${spotterPadKv(index)}</div><input autocomplete="off" value="${spotterEscape(spotterState.setupKarts[index])}" placeholder="Nom du kart" oninput="updateSpotterSetupKart(${index},this.value)"><button class="spotter-remove" type="button" onclick="removeSpotterSetupKart(${index})" aria-label="Supprimer" ${indexes.length<=1?'disabled':''}>×</button></div>`).join('');
+  const rows=indexes.map(index=>`<div class="spotter-setup-row"><div class="spotter-kv">NOUVEAU</div><input autocomplete="off" value="${spotterEscape(spotterState.setupKarts[index])}" placeholder="Nom du kart" oninput="updateSpotterSetupKart(${index},this.value)"><button class="spotter-remove" type="button" onclick="removeSpotterSetupKart(${index})" aria-label="Supprimer" ${indexes.length<=1?'disabled':''}>×</button></div>`).join('');
   columns.push(`<div class="spotter-setup-file" data-setup-file="${file}"><div class="spotter-setup-file-title">FILE ${file}</div>${rows}<button class="spotter-add-row spotter-add-file-row" type="button" onclick="addSpotterSetupKart(${file})">＋ AJOUTER UN KART</button></div>`);
  }
  return `<div class="spotter-setup-files setup-files-${count}">${columns.join('')}</div>`;
@@ -1536,25 +1536,60 @@ function spotterMetricsForDriver(driver){
  try{if(typeof analyzerConfidence==='function')confidence=analyzerConfidence(driver)}catch(_){ }
  return {score:spotterValidScore(score)?Math.round(Number(score)):null,confidence:Number.isFinite(Number(confidence))?Math.round(Number(confidence)):null};
 }
-function spotterSeedGridAssignments(startNumber){
+// V1935: the race's physical KV registry is authoritative. A Quick Change
+// configuration must NEVER allocate an ID already known on track or in SQL.
+function spotterOccupiedKvIds(){
+ const used=new Set(Object.keys(spotterState.kartRegistry||{}));
+ for(const item of [...(spotterState.queue||[]),...(spotterState.maintenance||[]),...(spotterState.incoming||[]),...Object.values(spotterState.assignments||{})]){
+  for(const key of [item?.kv,item?.returnedKv,item?.pendingReplacementKv])if(key)used.add(String(key));
+ }
+ const shared=window.velocitySharedSpotterState;
+ for(const item of [...(shared?.queue||[]),...(shared?.maintenance||[]),...Object.values(shared?.assignments||{})])if(item?.kv)used.add(String(item.kv));
+ return used;
+}
+function spotterNextUnusedKv(used,next){
+ let number=Math.max(1,Number(next)||1);
+ while(used.has(spotterKvFromNumber(number)))number++;
+ const kv=spotterKvFromNumber(number);used.add(kv);
+ return {kv,next:number+1};
+}
+function spotterSeedGridAssignments(used,startNumber){
  const assignments={};let next=Math.max(1,Number(startNumber)||1);
  const drivers=[...(spotterLiveState()?.drivers||[])].filter(driver=>spotterDriverKey(driver)).sort((a,b)=>(Number(a.pos)||999)-(Number(b.pos)||999));
+ const assigned=new Set();
  drivers.forEach(driver=>{
-  const team=spotterDriverKey(driver);const metrics=spotterMetricsForDriver(driver);
-  assignments[team]={cardId:spotterCardId('track'),kv:spotterKvFromNumber(next++),apexKart:String(driver.apex||driver.kart||'—'),lastTeam:team,currentTeam:team,teamLabel:spotterStableTeamLabel(driver,team),teamNumber:spotterStableTeamNumber(driver),score:metrics.score,confidence:metrics.confidence,status:'track'};
+  const team=spotterDriverKey(driver);if(assignments[team])return;
+  // Reuse a current-race identity already backed by the SQL KV register.
+  const identity=typeof velocityKartIdentityForDriver==='function'?velocityKartIdentityForDriver(driver):null;
+  const preserved=identity?.kv&&spotterState.kartRegistry?.[identity.kv]&&!assigned.has(String(identity.kv))?String(identity.kv):null;
+  let kv=preserved;
+  if(!kv){const allocation=spotterNextUnusedKv(used,next);kv=allocation.kv;next=allocation.next;}
+  used.add(kv);assigned.add(kv);
+  const metrics=spotterMetricsForDriver(driver);
+  assignments[team]={cardId:spotterCardId('track'),kv,apexKart:String(driver.apex||driver.kart||'—'),lastTeam:team,currentTeam:team,teamLabel:spotterStableTeamLabel(driver,team),teamNumber:spotterStableTeamNumber(driver),score:metrics.score,confidence:metrics.confidence,status:'track'};
  });
  return {assignments,next};
 }
 function launchSpotterFoundation(){
  try{
  spotterEnsureSetupPerFile();
- const karts=spotterState.setupKarts.map((kart,index)=>({kart:String(kart||'').trim(),file:Math.max(1,Math.min(spotterState.mode,Number(spotterState.setupQueueFiles?.[index])||1))}))
-  .filter(item=>item.kart)
-  .map((item,index)=>({cardId:spotterCardId('queue'),kv:spotterPadKv(index),apexKart:item.kart,lastTeam:'Initialisation',score:null,confidence:null,status:'available',queueFile:item.file}));
- const everyFileReady=Array.from({length:spotterState.mode},(_,i)=>karts.some(item=>Number(item.queueFile)===i+1));
- if(!karts.length||!everyFileReady.every(Boolean)){alert('Ajoutez au moins un kart dans chaque file.');return}
- const seeded=spotterSeedGridAssignments(karts.length+1);
- spotterState.queue=karts;spotterState.incoming=[];spotterState.maintenance=[];spotterState.assignments=seeded.assignments;spotterState.nextKvNumber=seeded.next;spotterState.movementLog=[];spotterState.lastDriverStatus={};spotterState.monitorPrimed=false;spotterState.freeMode=false;spotterState.freeStartedAt=null;spotterState.freePitIns=0;spotterState.freePitOuts=0;spotterState.freeNeedsRecalibration=false;spotterState.recalibrating=false;spotterState.autoNextFile=1;spotterState.configured=true;
+ const setup=spotterState.setupKarts.map((kart,index)=>({kart:String(kart||'').trim(),file:Math.max(1,Math.min(spotterState.mode,Number(spotterState.setupQueueFiles?.[index])||1))})).filter(item=>item.kart);
+ const everyFileReady=Array.from({length:spotterState.mode},(_,i)=>setup.some(item=>Number(item.file)===i+1));
+ if(!setup.length||!everyFileReady.every(Boolean)){alert('Ajoutez au moins un kart dans chaque file.');return}
+ // Do not guess KV numbers if a live race registry is still loading.
+ if(!spotterRegistryReady&&(spotterRegistryRunId||spotterSessionIsActive())){alert('Registre KV en cours de chargement : réessayez une fois la synchronisation terminée.');return}
+ const seenPhysical=new Set();
+ for(const item of setup){const key=spotterNormalizePhysicalKart(item.kart);
+  if(seenPhysical.has(key)){alert(`Le kart ${item.kart} est configuré plusieurs fois.`);return}seenPhysical.add(key);
+ }
+ const used=spotterOccupiedKvIds();
+ // The live assignments are established FIRST, ahead of the spare queue.
+ const seeded=spotterSeedGridAssignments(used,spotterState.nextKvNumber);
+ let next=seeded.next;
+ const karts=setup.map(item=>{const allocation=spotterNextUnusedKv(used,next);next=allocation.next;
+  return {cardId:spotterCardId('queue'),kv:allocation.kv,apexKart:item.kart,lastTeam:'Initialisation',score:null,confidence:null,status:'available',queueFile:item.file,initialSetup:true};
+ });
+ spotterState.queue=karts;spotterState.incoming=[];spotterState.maintenance=[];spotterState.assignments=seeded.assignments;spotterState.nextKvNumber=next;spotterState.movementLog=[];spotterState.lastDriverStatus={};spotterState.monitorPrimed=false;spotterState.freeMode=false;spotterState.freeStartedAt=null;spotterState.freePitIns=0;spotterState.freePitOuts=0;spotterState.freeNeedsRecalibration=false;spotterState.recalibrating=false;spotterState.autoNextFile=1;spotterState.configured=true;
  const setupOrigin=spotterSetupOrigin;spotterSetupDraft=null;spotterSetupOrigin='spotter';spotterSetupRequested=false;
  // Switch immediately to the live Quick Change UI; a delayed server GET must
  // not send the user back to the file setup screen.
@@ -1581,7 +1616,11 @@ function resetSpotterFoundation(){
  Object.assign(spotterState,{mode:1,setupKarts:['X'],setupQueueFiles:[1],queue:[],maintenance:[],incoming:[],assignments:{},movementLog:[],nextKvNumber:1,lastDriverStatus:{},monitorPrimed:false,freeMode:false,freeStartedAt:null,freePitIns:0,freePitOuts:0,freeNeedsRecalibration:false,recalibrating:false,autoNextFile:1,configured:false,kartTrackingEnabled:false});
  saveSpotterFoundation();spotterUiStep='mode';renderSpotterFoundation('mode');
 }
-function spotterAllocateKv(){const kv=spotterKvFromNumber(spotterState.nextKvNumber);spotterState.nextKvNumber+=1;return kv}
+function spotterAllocateKv(){
+ const used=spotterOccupiedKvIds();
+ const allocation=spotterNextUnusedKv(used,spotterState.nextKvNumber);
+ spotterState.nextKvNumber=allocation.next;return allocation.kv;
+}
 function spotterFindDriver(team){return spotterDriverByKey(team)}
 function spotterCurrentAssignment(team){return spotterState.assignments[String(team||'')]||null}
 function spotterEnsureAssignment(team,driver=null){
@@ -1734,7 +1773,7 @@ function spotterProcessPitOut(team,{source='apex'}={}){
  const index=spotterState.queue.findIndex(item=>item.status==='reserved'&&item.reservedTeam===key);
  if(index>=0){
   const [assigned]=spotterState.queue.splice(index,1);
-  spotterState.assignments[key]={...assigned,currentTeam:key,lastTeam:assigned.sourceLastTeam||assigned.lastTeam,teamLabel:spotterStableTeamLabel(driver,spotterAssignmentLabel(key)),teamNumber:assigned.teamNumber||spotterStableTeamNumber(driver),status:'track',reservedTeam:null,pitInAt:null,reservedAt:null,score:assigned.score??metrics.score,confidence:assigned.confidence??metrics.confidence,apexKart:String(driver?.apex||driver?.kart||assigned.apexKart||'—')};
+  spotterState.assignments[key]={...assigned,initialSetup:false,currentTeam:key,lastTeam:assigned.sourceLastTeam||assigned.lastTeam,teamLabel:spotterStableTeamLabel(driver,spotterAssignmentLabel(key)),teamNumber:assigned.teamNumber||spotterStableTeamNumber(driver),status:'track',reservedTeam:null,pitInAt:null,reservedAt:null,score:assigned.score??metrics.score,confidence:assigned.confidence??metrics.confidence,apexKart:String(driver?.apex||driver?.kart||assigned.apexKart||'—')};
   spotterRegistryAppend(assigned.kv,key,null,{source:'pit_out'});
   if(spotterState.freeMode){spotterState.freePitOuts+=1;spotterState.freeNeedsRecalibration=true;}
   spotterLogMovement('pit_out',{team:key,kv:assigned.kv,source,estimated:Boolean(spotterState.freeMode||assigned.estimated)});
@@ -2484,10 +2523,10 @@ function spotterQueueRating(kv){
 function spotterDisplayPotential(kv){const value=spotterQueueRating(kv);return value===null?'—':String(Math.round(value*10)/10)}
 function spotterQueueColorClass(item){return `score-${spotterScoreTone(spotterQueueRating(item?.kv))}`}
 function spotterQueueCard(item,visualState='next'){
- const score=spotterDisplayPotential(item.kv);
+ const score=item.initialSetup?'—':spotterDisplayPotential(item.kv);
  if(item.status==='reserved')return `<div class="spotter-queue-card reserved spotter-draggable ${item.estimated?'estimated':''}" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart attribué" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.reservedTeam}))}</span><strong>${spotterEscape(spotterDisplayName(item.reservedTeam))}</strong><small>${spotterEscape(spotterOriginLabel(item))}</small><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div>${spotterPitTimerMarkup(item)}</div>`;
  const waiting=visualState==='waiting';
- return `<div class="spotter-queue-card available ${waiting?'waiting ':'spotter-next-kart '}${spotterQueueColorClass(item)} spotter-draggable" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.lastTeam}))}</span><strong>${spotterEscape(spotterOriginLabel(item))}</strong><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div></div>`;
+ return `<div class="spotter-queue-card available ${waiting?'waiting ':'spotter-next-kart '}${item.initialSetup?'score-unknown':spotterQueueColorClass(item)} spotter-draggable" data-spotter-queue-kv="${spotterEscape(item.kv)}" data-spotter-queue-card-id="${spotterEscape(item.cardId||'')}" role="button" aria-label="Maintenir pour déplacer le kart" onpointerdown="spotterStartDrag(event,'${spotterEscapeJs(item.cardId||'')}','queue')"><span class="spotter-team-number">${spotterEscape(spotterTeamNumber({team:item.lastTeam}))}</span><strong>${spotterEscape(spotterOriginLabel(item))}</strong><div class="spotter-card-stats"><span class="spotter-score">${score}</span><span class="spotter-kv-value">${spotterEscape(item.kv)}</span></div></div>`;
 }
 // V1869 — PIT IN : lecture directe du pit_timer Apex, comme Focus Endurance V1854.
 // Pas de projection locale ni de valeur issue de l'horloge lissée V1860.

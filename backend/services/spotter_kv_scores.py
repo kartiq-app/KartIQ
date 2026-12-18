@@ -62,6 +62,16 @@ def _event_row(event):
 def _evaluate(registry, teams, run_started):
     """Map observed laps to identity intervals without transferring old teams."""
     measurements={}
+    # Initial Apex registrations are provisional as *physical identities*, but
+    # their first uninterrupted assignment can still earn a 10-lap score.
+    # A row must have exactly one unambiguous initial-live team, with no
+    # competing KV in the race registry. Never infer identity across pit-outs.
+    initial_owners={}
+    for identity_row in registry.values():
+        if not isinstance(identity_row,dict) or identity_row.get('trace') in ('interrupted','superseded'):
+            continue
+        owner=str(identity_row.get('autoTeamKey') or '')
+        if owner:initial_owners[owner]=initial_owners.get(owner,0)+1
     for kv,row in registry.items():
         if not isinstance(row,dict) or row.get('trace') in ('interrupted','superseded'):continue
         events=_chronological_history(row.get('history') or [])
@@ -117,9 +127,21 @@ def _evaluate(registry, teams, run_started):
         recent,provisional=_window(intervals[-1][1])
         # An initial-live KV is NOT a confirmed physical identity.
         auto=bool(row.get('autoProvisional'))
+        initial_history=events[0] if len(events)==1 else None
+        initial_owner=str(row.get('autoTeamKey') or '')
+        initial_stable=(auto and initial_history is not None
+                        and initial_history.get('source')=='initial-live'
+                        and str(initial_history.get('team') or '')==initial_owner
+                        and initial_owner.startswith('apex:')
+                        and initial_owners.get(initial_owner)==1)
+        # For a confirmed kart, normal physical tracking applies. For an
+        # initial automatic KV only its own uninterrupted first relay counts.
+        scoring_identity_eligible=not auto or initial_stable
         measurements[kv]={'best':best,'recent':recent,'recentProvisional':provisional or auto,
                           'validLaps':len(combined),'relayLaps':len(intervals[-1][1]),
-                          'activeIndex':intervals[-1][0], 'autoProvisional':auto}
+                          'activeIndex':intervals[-1][0], 'autoProvisional':auto,
+                          'paceProvisional':provisional,
+                          'scoringIdentityEligible':scoring_identity_eligible}
     return measurements
 
 
@@ -182,14 +204,15 @@ def apply_recorder_scores(store, recording_id, teams):
     if not measures:return 0
     # The LIVE baseline must remain available at 2 attributable laps, even
     # before the historical fleet qualification threshold is reached.
-    confirmed=[x for x in measures.values() if not x['autoProvisional']]
+    confirmed=[x for x in measures.values() if x['scoringIdentityEligible']]
     basis=confirmed or list(measures.values())
     live_reference=min((x['best'] if x['best'] is not None else x['recent']
                         for x in basis if x['best'] is not None or x['recent'] is not None),
                        default=None)
-    # A historical record requires at least three *confirmed physical* karts
-    # each with 10 clean, attributable laps. Until then live scores keep
-    # working, but no new bestEver record is created.
+    # A historical record requires three independently tracked KV slots with
+    # 10 clean attributable laps. Initial-live slots qualify only in their
+    # first uninterrupted, uniquely mapped Apex relay. A subsequent transfer
+    # still requires an explicitly confirmed physical KV association.
     qualified=[x['best'] for x in confirmed
                if x['validLaps']>=MIN_HISTORICAL_LAPS and x['best'] is not None]
     historical_reference=min(qualified) if len(qualified)>=MIN_REFERENCE_KARTS else None
@@ -202,12 +225,13 @@ def apply_recorder_scores(store, recording_id, teams):
         potential=_score(values['best'],historical_reference)
         recent_score=_score(values['recent'],reference)
         historical_eligible=(historical_reference is not None and
-                             not values['autoProvisional'] and
+                             values['scoringIdentityEligible'] and
                              values['validLaps']>=MIN_HISTORICAL_LAPS and
                              values['best'] is not None and
-                             not values['recentProvisional'])
+                             not values['paceProvisional'])
         speed={'potential':values['best'],'recent':values['recent'],
                'confirmed':bool(values['best'] is not None and not values['autoProvisional']),
+               'physicalIdentityProvisional':values['autoProvisional'],
                'provisional':values['recentProvisional'],
                'validLaps':values['validLaps'],'relayLaps':values['relayLaps'],
                'epoch':scope['epoch'],'source':'server-recorder','reference':reference,
