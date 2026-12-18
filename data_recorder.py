@@ -419,6 +419,12 @@ class RecorderStore:
             )""",
             # V1849: per-grant remote Focus messages; independent of the global
             # Sessions Course JSON document to prevent multi-worker lost updates.
+            # V1930: messages du Team Manager, isolés par workspace/circuit/équipe.
+            # Une ligne indépendante évite toute mutation des invitations existantes.
+            """CREATE TABLE IF NOT EXISTS velocity_driver_messages_shared (
+                channel_id TEXT PRIMARY KEY, payload_json TEXT NOT NULL,
+                updated_at_ms BIGINT NOT NULL
+            )""",
             """CREATE TABLE IF NOT EXISTS velocity_access_focus_control (
                 grant_id TEXT PRIMARY KEY, presence_json TEXT NOT NULL DEFAULT '{}',
                 command_json TEXT NOT NULL DEFAULT '{}', updated_at_ms BIGINT NOT NULL
@@ -649,6 +655,27 @@ class RecorderStore:
                                                   updated_at_ms=excluded.updated_at_ms""",
             (_safe_json(data), _now_ms()),
         )
+
+    def put_shared_driver_message(self, channel_id: str, message: dict[str, Any]):
+        self._execute(
+            """INSERT INTO velocity_driver_messages_shared(channel_id,payload_json,updated_at_ms)
+               VALUES (?,?,?) ON CONFLICT(channel_id) DO UPDATE SET
+               payload_json=excluded.payload_json,updated_at_ms=excluded.updated_at_ms""",
+            (channel_id, _safe_json(message), _now_ms()),
+        )
+
+    def get_shared_driver_message(self, channel_id: str) -> dict[str, Any] | None:
+        row = self._execute(
+            "SELECT payload_json FROM velocity_driver_messages_shared WHERE channel_id=?",
+            (channel_id,), fetchone=True,
+        )
+        if not row:
+            return None
+        try:
+            result = json.loads(row.get('payload_json') or '{}')
+            return result if isinstance(result, dict) else None
+        except (ValueError, TypeError):
+            return None
 
     # V1849 — Focus à distance. No worker, no polling, no Apex capture here.
     # Each grant has its own SQL row; concurrent users cannot overwrite the

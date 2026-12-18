@@ -635,7 +635,8 @@ function renderDriverMessageOverlay(){
  const host=document.getElementById('driverMessageOverlay');
  const text=document.getElementById('driverMessageText');
  if(!host||!text)return;
- const message=state?.driver_message;
+ const message=window.VELOCITY_INVITED_ACCESS&&!window.VELOCITY_PUBLIC_VIEW
+  ?(window.velocityInvitedDriverMessage||null):state?.driver_message;
  const delivered=Number(message?.delivered_at_ms);
  const duration=Number(message?.duration_ms)||15000;
  const elapsed=Date.now()-delivered;

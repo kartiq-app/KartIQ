@@ -1879,7 +1879,8 @@ def velocity_private_access_guard():
             return None
         if request.method in ("GET", "HEAD"):
             mode = set(grant.get("modes") or [])
-            if path in ("/api/state", "/api/weather", "/api/access/focus-command"):
+            if path in ("/api/state", "/api/weather", "/api/access/focus-command") or (
+                path == "/api/access/driver-message" and "endurance" in mode):
                 return None
             if path == "/api/spotter-registry" and "analyzer" in mode:
                 return None
@@ -3995,6 +3996,49 @@ def set_circuit():
 
 
 
+# V1930: les canaux sont partagés entre les appareils d'un même propriétaire,
+# mais pas entre les propriétaires, circuits ou équipes. Aucun droit d'invitation
+# n'est modifié et le canal n'est pas lié au runtime ACCESS-... de l'invité.
+def _driver_message_channel(workspace_id, circuit_id, team_name):
+    normalized = " ".join(str(team_name or "").split()).casefold()
+    if not workspace_id or not circuit_id or not normalized:
+        return None
+    identifier = "\0".join((str(workspace_id), str(circuit_id), normalized))
+    return hashlib.sha256(identifier.encode("utf-8")).hexdigest()
+
+
+@app.get("/api/access/driver-message")
+def guest_driver_message():
+    grant = _velocity_access_grant()
+    if not grant or "endurance" not in set(grant.get("modes") or []):
+        return jsonify(ok=False, error="Focus Endurance non autorisé."), 403
+    # Le canal est résolu via la présence Focus authentifiée en SQL (pas via
+    # un champ arbitraire transmis par le navigateur). Fonctionne entre workers.
+    try:
+        control = _velocity_focus_store().get_access_focus_control(str(grant['id']))
+        presence = _velocity_focus_presence_public(control.get('presence'), int(time.time()*1000))
+        if not presence or presence.get('mode') != 'endurance':
+            return jsonify(ok=True, message=None)
+        team_name = str(presence.get('followed_driver') or '').strip()
+        circuit_id = str(presence.get('circuit_id') or '').strip()
+        if not team_name or not any(t.get('driver') == team_name for t in presence.get('teams') or []):
+            return jsonify(ok=True, message=None)
+        channel = _driver_message_channel(grant.get('workspace_id'), circuit_id, team_name)
+        if not channel:
+            return jsonify(ok=True, message=None)
+        record = _get_recorder_manager().store.get_shared_driver_message(channel)
+    except Exception:
+        app.logger.exception("Messagerie pilote : lecture SQL impossible")
+        return jsonify(ok=False, error="Messagerie temporairement indisponible."), 503
+    now_ms = int(time.time() * 1000)
+    if not record or now_ms > int(record.get("created_at_ms") or 0) + (15000 if record.get("urgent") else 90000):
+        return jsonify(ok=True, message=None)
+    # Ne retourner que les champs nécessaires à l'affichage, jamais les accès.
+    return jsonify(ok=True, message={key: record.get(key) for key in (
+        "id", "message", "urgent", "target_driver", "baseline_laps",
+        "created_at_ms", "duration_ms", "delivered_at_ms")})
+
+
 @app.post("/api/driver-message")
 def send_driver_message():
     body = request.get_json(force=True) or {}
@@ -4008,6 +4052,12 @@ def send_driver_message():
     target = driver_by_name(target_name)
     if not target_name or not target:
         return jsonify(ok=False, error="Aucune équipe suivie active."), 400
+    if not _velocity_is_authorized():
+        return jsonify(ok=False, error="Administrateur requis."), 403
+    circuit_id = str(STATE.get("circuit_id") or "")
+    channel = _driver_message_channel(_current_workspace_id(), circuit_id, target_name)
+    if not channel:
+        return jsonify(ok=False, error="Circuit ou équipe non sélectionné."), 400
     now_ms = int(time.time() * 1000)
     with DRIVER_MESSAGE_LOCK:
         STATE["driver_message"] = {
@@ -4021,7 +4071,16 @@ def send_driver_message():
             "delivery_reason": "urgent" if urgent else "line_crossing",
             "duration_ms": 15000,
         }
-    return jsonify(ok=True, message=deepcopy(STATE["driver_message"]))
+        message_copy = deepcopy(STATE["driver_message"])
+    try:
+        _get_recorder_manager().store.put_shared_driver_message(channel, message_copy)
+    except Exception:
+        with DRIVER_MESSAGE_LOCK:
+            if (STATE.get("driver_message") or {}).get("id") == message_copy["id"]:
+                STATE["driver_message"] = None
+        app.logger.exception("Messagerie pilote : sauvegarde SQL impossible")
+        return jsonify(ok=False, error="Message non enregistré sur le serveur."), 503
+    return jsonify(ok=True, message=message_copy)
 
 
 @app.post("/api/follow")

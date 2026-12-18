@@ -1,3 +1,11 @@
+## V7.2.1930 — Messagerie pilote entre Analyzer et invités Focus Endurance
+
+- Canal SQL indépendant par espace propriétaire, circuit et nom exact d'équipe (insensible à la casse) : un administrateur et un appareil invité peuvent communiquer malgré leurs runtimes isolés.
+- Contrôle serveur des autorisations invitées existantes à chaque lecture ; aucun changement des jetons, dates d'expiration, association appareil ou règles de révocation.
+- Messages urgents immédiatement, messages normaux au franchissement de la ligne suivi ; 15 secondes d'affichage, aucune exposition au reste du plateau.
+- Récupération séparée toutes les 1,5 s en Focus Endurance, sans requête SQL ni ralentissement sur /api/state ou sur Apex Timing.
+- Persistance PostgreSQL en table dédiée, sans mutation de la table des invitations ou de la Session Course.
+
 ## V7.2.1929 — Consignes de sortie de stands en Focus Endurance
 
 - Pendant PIT IN, afficher au centre « Départ pied sur le frein » avec icône pied/frein et « Attention ligne blanche de sortie » avec icône warning, séparés par un trait.

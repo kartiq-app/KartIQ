@@ -6124,6 +6124,52 @@ async function velocityGuestFocusCheckCommand(){
   }catch(_){velocityGuestFocusApplied=''}
  }catch(_){}finally{velocityGuestFocusCommandBusy=false}
 }
+// V1930: canal de messages séparé du polling Apex : aucun appel SQL ajouté
+// à /api/state, et aucun accès aux messages d'une autre équipe.
+let velocityDriverMessageBusy=false;
+let velocityDriverMessageKey='';
+let velocityDriverMessageSeen='';
+let velocityDriverMessageLocalDelivered=0;
+async function velocityGuestDriverMessageHeartbeat(){
+ if(!window.VELOCITY_INVITED_ACCESS||window.VELOCITY_GUEST_ENDED||window.VELOCITY_PUBLIC_VIEW)return;
+ const focus=Boolean(document.getElementById('enduranceFocus')?.classList.contains('show'));
+ const circuit=String(state?.circuit_id||'');
+ const team=String(state?.followed_driver||state?.followed?.driver||'').trim();
+ const key=focus?`${circuit}|${team.toLocaleLowerCase()}`:'';
+ if(key!==velocityDriverMessageKey){
+  velocityDriverMessageKey=key;velocityDriverMessageSeen='';velocityDriverMessageLocalDelivered=0;
+  window.velocityInvitedDriverMessage=null;
+  if(typeof renderDriverMessageOverlay==='function')renderDriverMessageOverlay();
+ }
+ if(!focus||!circuit||!team||velocityDriverMessageBusy)return;
+ velocityDriverMessageBusy=true;
+ try{
+  const response=await fetch('/api/access/driver-message',{cache:'no-store'});
+  if(response.status===401||response.status===403||response.status===410){window.velocityInvitedDriverMessage=null;return}
+  if(!response.ok)return;
+  const data=await response.json();
+  if(key!==velocityDriverMessageKey)return; // changement de circuit pendant le fetch
+  const message=data?.message;
+  if(!message){window.velocityInvitedDriverMessage=null;return}
+  if(message.id!==velocityDriverMessageSeen){
+   velocityDriverMessageSeen=message.id;velocityDriverMessageLocalDelivered=0;
+  }
+  const now=Date.now();
+  let delivered=Number(message.delivered_at_ms)||0;
+  if(!message.urgent){
+   // Le message normal attend le prochain franchissement de l'équipe suivie.
+   const driver=(state?.drivers||[]).find(d=>String(d?.driver||'').trim()===team);
+   const laps=Number(driver?.laps??state?.followed?.laps);
+   if(!velocityDriverMessageLocalDelivered&&Number.isFinite(laps)&&laps>Number(message.baseline_laps))
+    velocityDriverMessageLocalDelivered=now;
+   delivered=velocityDriverMessageLocalDelivered;
+  }
+  window.velocityInvitedDriverMessage={...message,delivered_at_ms:delivered||null};
+  if(typeof renderDriverMessageOverlay==='function')renderDriverMessageOverlay();
+ }catch(_){/* échec réseau transitoire : le live Apex continue */}
+ finally{velocityDriverMessageBusy=false}
+}
+
 function velocityGuestFocusHeartbeat(){
  if(!window.VELOCITY_INVITED_ACCESS)return;
  velocityGuestFocusTransition();
@@ -6195,6 +6241,7 @@ function velocityAccessBootstrap(){
  void velocityAccessCheck();velocityAccessPoll=setInterval(velocityAccessCheck,3000);
  // Status/commands are independent from the 250ms Apex/live loop.
  window.__velocityGuestFocusHeartbeat=setInterval(velocityGuestFocusHeartbeat,2500);
+ window.__velocityGuestMessageHeartbeat=setInterval(velocityGuestDriverMessageHeartbeat,1500);
 }
 window.velocityOpenRedeem=velocityOpenRedeem;window.velocityCloseRedeem=velocityCloseRedeem;window.velocityRedeemAccess=velocityRedeemAccess;window.velocityAllowedMode=velocityAllowedMode;
 document.addEventListener('DOMContentLoaded',()=>{velocityInviteBootstrap();velocityDeviceBootstrap();velocityAccessBootstrap()});
