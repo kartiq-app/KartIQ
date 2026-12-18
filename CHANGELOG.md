@@ -1,3 +1,10 @@
+## V7.2.1934 — Scores historiques après 10 tours valides
+
+- Perf. Live dès 2 tours valides : aucun changement de réactivité.
+- Meilleur score Velocity historique : admissible après 10 tours valides attribués au même KV physique et une référence commune issue d’au moins 3 KV confirmés à 10 tours.
+- Aucun record basé sur une note provisoire ; maintien des meilleurs historiques précédemment enregistrés, sans migration destructive.
+- Moteur des scores uniquement, sans changement des invitations, droits, liens ni stockage des autorisations.
+
 ## V7.2.1933 — Orientation des messages pilote en Focus Endurance
 - La messagerie plein écran suit la rotation de Focus Endurance, y compris l’orientation iPhone paysage virtuel.
 - La bascule et la restauration de l’orientation sont synchronisées immédiatement ; retour au sens normal à la fermeture de Focus Endurance.

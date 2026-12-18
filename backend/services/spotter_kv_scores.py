@@ -31,6 +31,10 @@ def _filtered(samples):
     return [n for n in numbers if n <= med+max(5,med*.05)]
 
 
+MIN_HISTORICAL_LAPS = 10
+MIN_REFERENCE_KARTS = 3
+
+
 def _window(laps):
     """Equivalent to client scoring: best three of last five after 5 valid laps."""
     recent=_filtered(laps[-10:])
@@ -99,11 +103,15 @@ def _evaluate(registry, teams, run_started):
         if not all_laps or not intervals:continue
         all_laps.sort()
         combined=[v for _,v in all_laps]
-        # Best-ever qualified potential across recorded windows. No consistency
-        # penalty: this evaluates raw speed only.
+        # Historical potential is only eligible after 10 VALID physical-kart
+        # laps, even when they span several explicitly assigned relays.
+        # Do not let the provisional first laps define a lifelong 100.
         best=None
-        for end in range(5,len(combined)+1):
-            window,provisional=_window(combined[max(0,end-10):end])
+        for end in range(MIN_HISTORICAL_LAPS,len(combined)+1):
+            candidate=combined[max(0,end-10):end]
+            # Ten CLEAN laps are required, not just ten numeric timestamps.
+            if len(_filtered(candidate)) < MIN_HISTORICAL_LAPS:continue
+            window,provisional=_window(candidate)
             if window is not None and not provisional:
                 best=window if best is None else min(best,window)
         recent,provisional=_window(intervals[-1][1])
@@ -172,26 +180,39 @@ def apply_recorder_scores(store, recording_id, teams):
     if not registry:return 0
     measures=_evaluate(registry, teams, int(run.get('started_at_ms') or 0))
     if not measures:return 0
-    # Prefer confirmed physical identities for the common fleet baseline.
-    # All-provisional startup remains comparable, but NEVER pretends that
-    # its kart identity is already confirmed.
+    # The LIVE baseline must remain available at 2 attributable laps, even
+    # before the historical fleet qualification threshold is reached.
     confirmed=[x for x in measures.values() if not x['autoProvisional']]
     basis=confirmed or list(measures.values())
-    reference=min((x['best'] if x['best'] is not None else x['recent']
-                   for x in basis if x['best'] is not None or x['recent'] is not None),
-                  default=None)
+    live_reference=min((x['best'] if x['best'] is not None else x['recent']
+                        for x in basis if x['best'] is not None or x['recent'] is not None),
+                       default=None)
+    # A historical record requires at least three *confirmed physical* karts
+    # each with 10 clean, attributable laps. Until then live scores keep
+    # working, but no new bestEver record is created.
+    qualified=[x['best'] for x in confirmed
+               if x['validLaps']>=MIN_HISTORICAL_LAPS and x['best'] is not None]
+    historical_reference=min(qualified) if len(qualified)>=MIN_REFERENCE_KARTS else None
+    reference=live_reference
     if reference is None:return 0
     now=int(time.time()*1000)
     changed=0
     for kv,values in measures.items():
         row=registry[kv]
-        potential=_score(values['best'],reference)
+        potential=_score(values['best'],historical_reference)
         recent_score=_score(values['recent'],reference)
+        historical_eligible=(historical_reference is not None and
+                             not values['autoProvisional'] and
+                             values['validLaps']>=MIN_HISTORICAL_LAPS and
+                             values['best'] is not None and
+                             not values['recentProvisional'])
         speed={'potential':values['best'],'recent':values['recent'],
                'confirmed':bool(values['best'] is not None and not values['autoProvisional']),
                'provisional':values['recentProvisional'],
                'validLaps':values['validLaps'],'relayLaps':values['relayLaps'],
-               'epoch':scope['epoch'],'source':'server-recorder','reference':reference}
+               'epoch':scope['epoch'],'source':'server-recorder','reference':reference,
+               'historicalReference':historical_reference,
+               'historicalEligible':historical_eligible}
         prior=row.get('speed') or {}
         if all(prior.get(key)==value for key,value in speed.items()):continue
         speed['updatedAt']=now
@@ -215,17 +236,21 @@ def apply_recorder_scores(store, recording_id, teams):
         # used at the instant of the record for reproducibility.
         previous_record=row.get('bestEver') if isinstance(row.get('bestEver'),dict) else {}
         previous_score=previous_record.get('score')
-        if recent_score is not None and (previous_score is None or recent_score>float(previous_score)):
-            row['bestEver']={'score':recent_score,'at':now,'reference':reference,
+        qualified_record_score=_score(values['recent'],historical_reference) if historical_eligible else None
+        # Never promote a provisional live score or a 5-9 lap estimate to the
+        # lifetime record. Preserve older qualified records across deployments.
+        if qualified_record_score is not None and (previous_score is None or qualified_record_score>float(previous_score)):
+            row['bestEver']={'score':qualified_record_score,'at':now,'reference':historical_reference,
                              'pace':values['recent'],'kv':kv,
-                             'provisional':bool(values['recentProvisional']),
+                             'provisional':False,
                              'team':(history[index].get('team') if index<len(history) else ''),
                              'teamLabel':(history[index].get('teamLabel') if index<len(history) else '')}
         history_score=row.setdefault('scoreHistory',[])
         if (prior.get('potential')!=speed['potential'] or prior.get('recent')!=speed['recent'] or prior.get('reference')!=reference):
             history_score.append({'at':now,'potential':values['best'],
                  'recent':values['recent'],'recentScore':recent_score,
-                 'reference':reference,'confirmed':speed['confirmed'],
+                 'reference':reference,'historicalReference':historical_reference,
+                 'confirmed':speed['confirmed'],
                  'assignmentIndex':index,'epoch':scope['epoch']})
             row['scoreHistory']=history_score[-1500:]
         changed+=1

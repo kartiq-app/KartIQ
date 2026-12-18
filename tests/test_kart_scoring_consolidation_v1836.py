@@ -195,6 +195,13 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
         scope,registry,kv=self._seed()
         self._record()
         first_at=int(registry[kv]['history'][0]['at'])
+        # Regression: preserve an already committed historical record across
+        # later deployments, even when the new fleet has not qualified yet.
+        original=KartScoringScope(self.store).read(self.workspace,self.ctx)['registry']
+        old=json.loads(original['registry_json'])
+        old[kv]['bestEver']={'score':98.7,'reference':46.1,'provisional':False}
+        self.assertTrue(RegistryRuns(self.store).save(self.workspace,scope['run_id'],old,
+            base_updated_at_ms=int(original['updated_at_ms']),**self.ctx)[0])
         first_laps=[{'received_at_ms':first_at+1000*(i+1),'seconds':46.1,'lap':i+1}
                     for i in range(10)]
         self.assertEqual(apply_recorder_scores(self.store,'REC-1',{17:{'laps':first_laps}}),1)
@@ -202,7 +209,7 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
         initial=json.loads(state['registry_json'])[kv]
         initial_best=initial['bestEver']['score']
         self.assertIsNotNone(initial['bestEver']['reference'])
-        self.assertEqual(initial_best,initial['history'][0]['score'])
+        self.assertEqual(initial_best,98.7)
         at=first_at+25_000
         rows=json.loads(state['registry_json'])
         rows[kv]['history'].append({'team':'apex:28','teamLabel':'ÉQUIPE B','at':at})
@@ -233,7 +240,7 @@ class ConsolidatedKartScoringTest(unittest.TestCase):
         teams={17:{'laps':laps,'pits':[{'event':'IN','lap':5}]}}
         result=_evaluate(registry,teams,1000)['KV01']
         self.assertEqual(result['validLaps'],9)
-        self.assertEqual(result['best'],50.0)
+        self.assertIsNone(result['best'], 'nine clean laps must not qualify a historical record')
 
     def test_relay_transition_does_not_transfer_prior_team_laps(self):
         reg={'KV01':{'kv':'KV01','history':[
@@ -448,3 +455,69 @@ class KVExplicitLifecycleRouteTest(unittest.TestCase):
         self.client.delete('/api/spotter-kv-tracking')
         status=self.client.get('/api/spotter-registry').get_json()
         self.assertFalse(status['kart_tracking_active'])
+
+
+"""V1934: never turn provisional lap evidence into immutable kart records."""
+import unittest, tempfile, os, json
+from pathlib import Path
+from unittest.mock import patch
+from data_recorder import RecorderStore
+from spotter_registry_scope import RegistryRuns
+from backend.services.kart_scoring_scope import KartScoringScope
+from backend.services.spotter_kv_scores import _evaluate, _window, apply_recorder_scores, MIN_HISTORICAL_LAPS, MIN_REFERENCE_KARTS
+
+class HistoricalMin10Tests(unittest.TestCase):
+    def test_two_to_nine_laps_have_live_but_no_historical_potential(self):
+        registry={'KV12':{'history':[{'team':'apex:6','at':1000}]}}
+        for count in (2, 5, 9):
+            data={6:{'laps':[{'received_at_ms':2000+i*1000,'seconds':70.0+i*.01} for i in range(count)]}}
+            result=_evaluate(registry,data,1000)['KV12']
+            self.assertIsNotNone(result['recent'])
+            self.assertIsNone(result['best'])
+        data={6:{'laps':[{'received_at_ms':2000+i*1000,'seconds':70.0+i*.01} for i in range(10)]}}
+        self.assertIsNotNone(_evaluate(registry,data,1000)['KV12']['best'])
+
+    def test_ten_across_assigned_relays_and_short_current_live(self):
+        registry={'KV12':{'history':[{'team':'apex:6','at':1000},{'team':'apex:7','at':12000}]}}
+        teams={6:{'laps':[{'received_at_ms':2000+i*1000,'seconds':70} for i in range(8)]},
+               7:{'laps':[{'received_at_ms':13000+i*1000,'seconds':71} for i in range(2)]}}
+        result=_evaluate(registry,teams,1000)['KV12']
+        self.assertEqual(result['validLaps'],10)
+        self.assertIsNotNone(result['recent'])
+        self.assertTrue(result['recentProvisional'])
+        self.assertIsNotNone(result['best'])
+
+    def test_reference_requires_three_qualified_physical_karts(self):
+        self.assertEqual(MIN_HISTORICAL_LAPS,10)
+        self.assertEqual(MIN_REFERENCE_KARTS,3)
+        tmp=tempfile.TemporaryDirectory()
+        with patch.dict(os.environ,{},clear=False):
+            os.environ.pop('DATABASE_URL',None)
+            try:
+                store=RecorderStore(Path(tmp.name));ctx={'circuit_id':'RKC','session_id':'S1','session_title':'Course'}
+                workspace='test1934'
+                scope=KartScoringScope(store).read(workspace,ctx)
+                scope,_=KartScoringScope(store).select(workspace,ctx,mode='quick',expected_run_id=scope['run_id'])
+                ok,run=RegistryRuns(store).seed_live(workspace,scope['run_id'],[{'key':f'apex:{i}','label':f'T{i}','kart':str(i)} for i in (6,7,8)],**ctx)
+                self.assertTrue(ok)
+                registry=json.loads(run['registry_json'])
+                for row in registry.values():row['autoProvisional']=False
+                ok,_=RegistryRuns(store).save(workspace,scope['run_id'],registry,base_updated_at_ms=int(run['updated_at_ms']),**ctx)
+                self.assertTrue(ok)
+                store.put_race_team_state({'sessions':[{'status':'active','recorder_id':'REC-1934'}]})
+                store._execute('INSERT INTO velocity_kv_recorder_bindings (workspace_id,run_id,circuit_id,recording_id,updated_at_ms) VALUES(?,?,?,?,?)',(workspace,scope['run_id'],'RKC','REC-1934',1))
+                start=min(int(row['history'][0]['at']) for row in registry.values())
+                def supply(n):
+                    return {i:{'laps':[{'received_at_ms':start+1000*(j+1),'seconds':70+i/10,'lap':j+1} for j in range(n)]} for i in (6,7,8)}
+                for count in (2,5,9):
+                    self.assertEqual(apply_recorder_scores(store,'REC-1934',supply(count)),3)
+                    rows=json.loads(KartScoringScope(store).read(workspace,ctx)['registry']['registry_json'])
+                    self.assertTrue(all('bestEver' not in row for row in rows.values()))
+                    self.assertTrue(all(row['history'][0].get('score') is not None for row in rows.values()))
+                self.assertEqual(apply_recorder_scores(store,'REC-1934',supply(10)),3)
+                rows=json.loads(KartScoringScope(store).read(workspace,ctx)['registry']['registry_json'])
+                self.assertTrue(all(row.get('bestEver',{}).get('provisional') is False for row in rows.values()))
+                self.assertTrue(all(row['speed']['historicalEligible'] for row in rows.values()))
+            finally:tmp.cleanup()
+
+
