@@ -750,9 +750,11 @@ async function spotterPullRegistry({forceServer=false}={}){
     }else{
      spotterState.kartRegistry=spotterClone(incoming);
      spotterPublishKartScoreReference();
+     spotterReconcilePendingSpareKv();
      // KV registry is server-authoritative and deliberately not stored locally.
     }
    }
+   spotterReconcilePendingSpareKv();
    return true;
   }catch(error){
    // Network failures do not invalidate the last reliable registry.
@@ -1547,6 +1549,41 @@ function spotterOccupiedKvIds(){
  for(const item of [...(shared?.queue||[]),...(shared?.maintenance||[]),...Object.values(shared?.assignments||{})])if(item?.kv)used.add(String(item.kv));
  return used;
 }
+// V1940: a late SQL registry read must not silently conflate a spare kart
+// with a physical KV already registered on track. The initial (unused) spare
+// may be safely relabelled; a kart already in use is NEVER silently renamed.
+function spotterReconcilePendingSpareKv(){
+ if(!spotterRegistryReady||!spotterState.configured)return false;
+ const pending=(spotterState.queue||[]).filter(card=>card?.pendingRegistryValidation);
+ if(!pending.length)return false;
+ const registered=new Set(Object.keys(spotterState.kartRegistry||{}));
+ const occupied=new Set(registered);
+ for(const row of Object.values(spotterState.assignments||{}))if(row?.kv)occupied.add(String(row.kv));
+ for(const row of [...(spotterState.queue||[]),...(spotterState.maintenance||[]),...(spotterState.incoming||[])]){
+  if(row?.kv&&!row.pendingRegistryValidation)occupied.add(String(row.kv));
+  if(row?.returnedKv)occupied.add(String(row.returnedKv));
+ }
+ let changed=false,unresolved=false;
+ let next=Math.max(1,Number(spotterState.nextKvNumber)||1);
+ for(const card of pending){
+  const canRelabel=card.initialSetup&&card.status==='available'&&!card.reservedTeam;
+  if(occupied.has(String(card.kv))){
+   if(canRelabel){
+    const allocation=spotterNextUnusedKv(occupied,next);
+    card.kv=allocation.kv;next=allocation.next;changed=true;
+   }else{
+    // Do not corrupt a reservation or historical assignment. Report a real
+    // conflict rather than rewriting the kart identity after it was used.
+    card.kvConflict=true;unresolved=true;
+   }
+  }else occupied.add(String(card.kv));
+  if(canRelabel){card.pendingRegistryValidation=false;changed=true;}
+ }
+ spotterState.nextKvNumber=Math.max(Number(spotterState.nextKvNumber)||1,next);
+ if(unresolved){spotterLastSyncError='Conflit KV dans Quick Change : vérifier les cartes réservées';spotterUpdateSyncBadge();}
+ if(changed){saveSpotterFoundation();if(typeof spotterRenderCurrent==='function'&&spotterUiStep==='live')spotterRenderCurrent();}
+ return changed;
+}
 function spotterNextUnusedKv(used,next){
  let number=Math.max(1,Number(next)||1);
  while(used.has(spotterKvFromNumber(number)))number++;
@@ -1576,8 +1613,9 @@ function launchSpotterFoundation(){
  const setup=spotterState.setupKarts.map((kart,index)=>({kart:String(kart||'').trim(),file:Math.max(1,Math.min(spotterState.mode,Number(spotterState.setupQueueFiles?.[index])||1))})).filter(item=>item.kart);
  const everyFileReady=Array.from({length:spotterState.mode},(_,i)=>setup.some(item=>Number(item.file)===i+1));
  if(!setup.length||!everyFileReady.every(Boolean)){alert('Ajoutez au moins un kart dans chaque file.');return}
- // Do not guess KV numbers if a live race registry is still loading.
- if(!spotterRegistryReady&&(spotterRegistryRunId||spotterSessionIsActive())){alert('Registre KV en cours de chargement : réessayez une fois la synchronisation terminée.');return}
+ // V1940: Quick Change configuration is independent of KV SQL readiness.
+ // The live Apex grid is already known and gets its own identities first.
+ // Pending spare identities are reconciled on the first successful SQL read.
  const seenPhysical=new Set();
  for(const item of setup){const key=spotterNormalizePhysicalKart(item.kart);
   if(seenPhysical.has(key)){alert(`Le kart ${item.kart} est configuré plusieurs fois.`);return}seenPhysical.add(key);
@@ -1587,7 +1625,7 @@ function launchSpotterFoundation(){
  const seeded=spotterSeedGridAssignments(used,spotterState.nextKvNumber);
  let next=seeded.next;
  const karts=setup.map(item=>{const allocation=spotterNextUnusedKv(used,next);next=allocation.next;
-  return {cardId:spotterCardId('queue'),kv:allocation.kv,apexKart:item.kart,lastTeam:'Initialisation',score:null,confidence:null,status:'available',queueFile:item.file,initialSetup:true};
+  return {cardId:spotterCardId('queue'),kv:allocation.kv,apexKart:item.kart,lastTeam:'Initialisation',score:null,confidence:null,status:'available',queueFile:item.file,initialSetup:true,pendingRegistryValidation:!spotterRegistryReady};
  });
  spotterState.queue=karts;spotterState.incoming=[];spotterState.maintenance=[];spotterState.assignments=seeded.assignments;spotterState.nextKvNumber=next;spotterState.movementLog=[];spotterState.lastDriverStatus={};spotterState.monitorPrimed=false;spotterState.freeMode=false;spotterState.freeStartedAt=null;spotterState.freePitIns=0;spotterState.freePitOuts=0;spotterState.freeNeedsRecalibration=false;spotterState.recalibrating=false;spotterState.autoNextFile=1;spotterState.configured=true;
  const setupOrigin=spotterSetupOrigin;spotterSetupDraft=null;spotterSetupOrigin='spotter';spotterSetupRequested=false;
@@ -1730,6 +1768,7 @@ function spotterValidateIncoming(id,toMaintenance=false,{silent=false,estimated=
   return false;
  }
  const assigned=spotterState.queue[availableIndex];
+ if(assigned.kvConflict){if(!silent)alert('Conflit d’identité KV : vérifiez cette carte avant attribution.');return false}
  spotterRememberUndo();
  const current=spotterEnsureAssignment(incoming.team,spotterFindDriver(incoming.team));
  const returned={...current,cardId:incoming.returnedCardId||current.cardId||spotterCardId('return'),kv:incoming.returnedKv||current.kv,apexKart:incoming.returnedKart||current.apexKart,lastTeam:incoming.team,currentTeam:null,score:incoming.score??current.score,confidence:incoming.confidence??current.confidence,status:toMaintenance?'maintenance':'available',enteredAt:Date.now(),queueFile:selectedFile};

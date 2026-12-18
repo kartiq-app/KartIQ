@@ -1,3 +1,11 @@
+## V7.2.1940 — Configuration Quick Change sans attente du registre SQL
+
+- Supprime le blocage « Registre KV en cours de chargement » au lancement des files.
+- Attribue immédiatement des KV différents aux karts Apex en piste et aux nouveaux karts de réserve, sans solliciter SQL avant d'afficher les files.
+- À la première synchronisation SQL réussie, résout les doublons potentiels sur les cartes initiales encore disponibles ; les karts déjà engagés ne sont jamais renumérotés silencieusement.
+- Signale explicitement tout conflit sur une carte déjà réservée, sans toucher au registre KV historique.
+- Aucun changement des API, de la gestion des invitations, du moteur de scores ou de la messagerie.
+
 ## V7.2.1939 — Qualification Velocity sur 10 tours propres cumulés
 
 - Conserve Perf. Live dès 2 tours exploitables.
