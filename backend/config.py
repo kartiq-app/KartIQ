@@ -6,8 +6,8 @@ import os
 import unicodedata
 
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "7.2.1931"
-APP_RELEASE_NAME = "SPOTTER ORIENTATION INVERSABLE"
+APP_VERSION = "7.2.1932"
+APP_RELEASE_NAME = "SPOTTER FIFO ATTRIBUTIONS ET VUE ANALYZER"
 
 
 def _circuit_sort_key(circuit):

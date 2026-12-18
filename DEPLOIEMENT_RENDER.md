@@ -1,3 +1,9 @@
+## V7.2.1932 — Spotter : séparation des karts attribués et vue Analyzer unifiée
+- En vue inversée, la ligne de sortie sépare les karts disponibles (au-dessus) des karts déjà attribués (en dessous).
+- Les karts attribués restent visibles pendant le PIT IN, puis disparaissent de la zone Quick Change après la sortie détectée par Apex (logique existante conservée).
+- Le module Spotter dans Analyzer réutilise le même rendu que Spotter : bouton d'inversion, lignes de sortie, ordre des files et titres en bas en vue inversée.
+- Orientation commune aux deux vues sur le même appareil, mémorisée localement. Pas de modification des attributions, des données KV, des invitations ni du moteur Apex.
+
 ## V7.2.1931 — Spotter Quick Change : inversion du sens de sortie
 
 - Bouton ↻ à gauche du bloc des files (Spotter), choix mémorisé par appareil.

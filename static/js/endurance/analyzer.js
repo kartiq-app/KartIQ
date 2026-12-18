@@ -4458,15 +4458,14 @@ function analyzerRenderSpotterCards(){
   const recalibrationNotice=spotter?.recalibrating
    ? `<div class="analyzer-spotter-recalibration"><strong>VALIDER LE RECALAGE</strong><span>Vérifiez l’ordre réel des karts dans les stands, puis validez le recalage.</span><button type="button" onclick="spotterConfirmRecalibration()">VALIDER LE RECALAGE</button></div>`
    : '';
-  const columns=[];
-  for(let file=1;file<=count;file+=1){
-   const items=queue.filter(item=>(Number(item.queueFile)||1)===file);
-   const cards=items.length
-    ?items.map((item,index)=>typeof spotterQueueCard==='function'?spotterQueueCard(item,typeof spotterQueueVisualState==='function'?spotterQueueVisualState(items,index):'next'):'').join('')
-    :'<div class="spotter-empty spotter-file-empty">File vide</div>';
-   columns.push(`<div class="spotter-file-column" data-spotter-file="${file}"><div class="spotter-file-title">FILE ${file}</div><div class="spotter-file-list" data-spotter-drop-zone="queue">${cards}</div></div>`);
+  // V7.2.1932 : une seule représentation FIFO pour Spotter et Analyzer.
+  // Les karts attribués se trouvent au-delà de la ligne de sortie,
+  // et l'orientation locale est commune aux deux modes.
+  if(typeof spotterRenderQueueColumns==='function'){
+   filesHost.innerHTML=recalibrationNotice+spotterRenderQueueColumns({...spotter,mode:count});
+  }else{
+   filesHost.innerHTML=recalibrationNotice+'<div class="spotter-empty">Vue Spotter indisponible.</div>';
   }
-  filesHost.innerHTML=`${recalibrationNotice}<div class="spotter-queues-layout queues-${count}">${columns.join('')}</div>`;
  }
  const incoming=Array.isArray(spotter.incoming)?spotter.incoming:[];
  if(incomingCount)incomingCount.textContent=String(incoming.length);

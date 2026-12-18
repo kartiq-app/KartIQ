@@ -2284,16 +2284,18 @@ function spotterToggleViewOrientation(){
  spotterViewInverted=!spotterViewInverted;
  spotterSafeLocalSet(SPOTTER_VIEW_ORIENTATION_KEY,spotterViewInverted?'inverted':'normal');
  spotterRenderCurrent();
+ // Les deux panneaux partagent désormais la même orientation sur cet appareil.
+ if(typeof analyzerRenderSpotterCards==='function')analyzerRenderSpotterCards();
 }
 function spotterOrientationButton(){
  return `<button type="button" class="spotter-orientation-toggle ${spotterViewInverted?'active':''}" onclick="spotterToggleViewOrientation()" title="Inverser le sens de sortie des stands" aria-label="Inverser la vue des files et de la ligne de sortie" aria-pressed="${spotterViewInverted?'true':'false'}">↻</button>`;
 }
-function spotterRenderQueueColumns(){
- const count=Math.max(1,Math.min(3,Number(spotterState.mode)||1));
+function spotterRenderQueueColumns(sourceState=spotterState){
+ const count=Math.max(1,Math.min(3,Number(sourceState.mode||sourceState.queue_mode)||1));
  const columns=[];
  for(let i=0;i<count;i+=1){
   const file=spotterViewInverted?count-i:i+1;
-  const items=(spotterState.queue||[]).filter(item=>(Number(item.queueFile)||1)===file);
+  const items=(sourceState.queue||[]).filter(item=>(Number(item.queueFile)||1)===file);
   // V7.2.1925 — Séparation purement visuelle : aucune mutation de la file,
   // du statut physique, ni de l'ordre stocké côté serveur.
   const reserved=items.filter(item=>item.status==='reserved');
@@ -2303,7 +2305,7 @@ function spotterRenderQueueColumns(){
   const availableCards=available.map((item,index)=>spotterQueueCard(item,index===0?'next':'waiting')).join('');
   const divider=items.length?'<div class="spotter-queue-start-line" role="separator" aria-label="Ligne de sortie des stands"><span>LIGNE DE SORTIE</span></div>':'';
   const cards=items.length?(spotterViewInverted
-   ? [...other].reverse().map(item=>spotterQueueCard(item)).join('')+[...available].reverse().map((item,index)=>spotterQueueCard(item,index===available.length-1?'next':'waiting')).join('')+[...reserved].reverse().map(item=>spotterQueueCard(item,'reserved')).join('')+divider
+   ? [...other].reverse().map(item=>spotterQueueCard(item)).join('')+[...available].reverse().map((item,index)=>spotterQueueCard(item,index===available.length-1?'next':'waiting')).join('')+divider+[...reserved].reverse().map(item=>spotterQueueCard(item,'reserved')).join('')
    : reservedCards+divider+availableCards+other.map(item=>spotterQueueCard(item)).join('')):'<div class="spotter-empty spotter-file-empty">File vide</div>';
   const title=`<div class="spotter-file-title" data-spotter-file-title="${file}" style="color:${spotterFileColor(file)}">FILE ${file}<input class="spotter-file-title-color" type="color" aria-label="Couleur du titre FILE ${file}" title="Changer la couleur de FILE ${file}" value="${spotterFileColor(file)}" oninput="spotterSetFileTitleColor(${file},this.value)" onclick="event.stopPropagation()"></div>`;
   const list=`<div class="spotter-file-list" data-spotter-drop-zone="queue">${cards}</div>`;
